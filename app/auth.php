@@ -99,9 +99,11 @@ function attemptLogin(mysqli $db): void
     $isHash = password_get_info($stored)['algoName'] !== 'unknown';
     $dummyHash = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
     $validHash = password_verify($password, $isHash ? $stored : $dummyHash);
-    $valid = $isHash ? $validHash : ($stored !== '' && hash_equals($stored, $password));
+    $valid = $isHash ? $validHash : (
+        $stored !== '' && hash_equals($stored, $password) && !legacyDefaultPassword($password)
+    );
 
-    if (!$user || !recognizedRole($user['role']) || !$valid || legacyDefaultPassword($password)) {
+    if (!$user || !recognizedRole($user['role']) || !$valid) {
         flash('error', 'Username atau password salah.');
         return;
     }

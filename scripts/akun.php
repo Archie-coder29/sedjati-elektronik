@@ -10,14 +10,26 @@ require __DIR__ . '/../app/database.php';
 
 $role = $argv[1] ?? '';
 $username = $argv[2] ?? '';
-$sqlOnly = ($argv[3] ?? '') === '--sql';
+$options = array_slice($argv, 3);
+$sqlOnly = in_array('--sql', $options, true);
+$readPassword = in_array('--password-stdin', $options, true);
 if (!in_array($role, ['admin', 'owner'], true) || !preg_match('/^[a-zA-Z0-9_.-]{1,50}$/D', $username)
-    || $argc !== ($sqlOnly ? 4 : 3)) {
-    fwrite(STDERR, "Penggunaan: php scripts/akun.php <admin|owner> <username> [--sql]\n");
+    || array_diff($options, ['--sql', '--password-stdin']) || count($options) !== count(array_unique($options))) {
+    fwrite(STDERR, "Penggunaan: php scripts/akun.php <admin|owner> <username> [--sql] [--password-stdin]\n");
     exit(1);
 }
 
-$password = bin2hex(random_bytes(12));
+if ($readPassword) {
+    $input = fgets(STDIN);
+    $password = $input === false ? '' : rtrim($input, "\r\n");
+    if (!mb_check_encoding($password, 'UTF-8') || mb_strlen($password, 'UTF-8') < 6
+        || strlen($password) > 72 || strpos($password, "\0") !== false) {
+        fwrite(STDERR, "Gunakan password dengan minimal 6 karakter dan maksimal 72 byte.\n");
+        exit(1);
+    }
+} else {
+    $password = bin2hex(random_bytes(12));
+}
 $hash = password_hash($password, PASSWORD_DEFAULT);
 
 if ($sqlOnly) {
@@ -54,4 +66,6 @@ if ($sqlOnly) {
     }
 }
 
-fwrite(STDERR, "Password baru untuk $username ($role): $password\n");
+if (!$readPassword) {
+    fwrite(STDERR, "Password baru untuk $username ($role): $password\n");
+}
