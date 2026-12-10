@@ -1,0 +1,10 @@
+RewriteEngine On
+RewriteRule "(^|/)\." - [R=404,L]
+
+RewriteRule ^(?:admin|owner|app|partials|database|scripts)(?:/|$) - [R=404,L,NC]
+RewriteRule ^(?:db|koneksi(?:\.local)?)\.php$ - [R=404,L,NC]
+RewriteRule \.(?:sql|md)$ - [R=404,L,NC]
+
+RewriteCond %{HTTP_HOST} ^sedjati-elektronik\.free\.nf(?::80)?$ [NC]
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://sedjati-elektronik.free.nf%{REQUEST_URI} [R=308,L]

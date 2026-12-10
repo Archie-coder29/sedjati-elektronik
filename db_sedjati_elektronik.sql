@@ -101,9 +101,7 @@ CREATE TABLE `users` (
 -- Dumping data for table `users`
 --
 
-INSERT INTO `users` (`id`, `username`, `password`, `role`) VALUES
-(1, 'karyawan', 'kasir123', 'admin'),
-(2, 'bos', 'bos123', 'owner');
+-- Akun dibuat melalui scripts/akun.php.
 
 --
 -- Indexes for dumped tables

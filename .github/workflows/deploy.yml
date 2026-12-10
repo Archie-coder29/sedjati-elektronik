@@ -18,7 +18,15 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: /sedjati-elektronik.free.nf/htdocs/
+          # Mulai catatan baru agar koneksi.php yang pernah terunggah tidak terhapus saat dikecualikan.
+          state-name: .ftp-deploy-sedjati.json
           exclude: |
             **/.git*
             **/.git*/**
-            **/koneksi.php`
+            **/koneksi.php
+            **/koneksi.local.php
+            **/koneksi.hosting.php
+            **/*.sql
+            **/*.md
+            database/demo.php
+            scripts/**
