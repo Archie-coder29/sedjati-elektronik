@@ -26,6 +26,7 @@ jobs:
             **/koneksi.php
             **/koneksi.local.php
             **/koneksi.hosting.php
+            **/gemini.local.php
             **/*.sql
             **/*.md
             database/demo.php

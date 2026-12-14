@@ -2,7 +2,15 @@
 
 function geminiKey(): string
 {
-    return trim((string) getenv('GEMINI_API_KEY'));
+    $environmentKey = trim((string) getenv('GEMINI_API_KEY'));
+    if ($environmentKey !== '') {
+        return $environmentKey;
+    }
+
+    $configPath = __DIR__ . '/gemini.local.php';
+    $config = is_file($configPath) ? require $configPath : [];
+    $configKey = $config['GEMINI_API_KEY'] ?? null;
+    return is_string($configKey) ? trim($configKey) : '';
 }
 
 function scanUpload(array $upload): array
