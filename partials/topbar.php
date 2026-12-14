@@ -6,6 +6,8 @@
                 $titles = [
                     'dashboard' => $is_admin ? 'Catat Penjualan' : 'Pantau Toko',
                     'inbound'   => 'Catat Barang Masuk',
+                    'scan_masuk' => 'Scan Nota Vendor',
+                    'scan_jual' => 'Scan Nota Penjualan',
                     'stok'      => 'Stok & Katalog Barang',
                     'laporan'   => 'Laporan Keuangan',
                     'history'   => 'Riwayat Transaksi',

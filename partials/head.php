@@ -16,4 +16,4 @@
         <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <?php endif; ?>
 </head>
-<body>
+<body<?= ($user['role'] ?? '') === 'admin' ? ' class="admin-shell"' : '' ?>>

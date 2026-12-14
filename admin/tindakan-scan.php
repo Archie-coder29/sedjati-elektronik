@@ -29,7 +29,11 @@ function startReceiptDraft(mysqli $db, string $type, bool $scan): void
         if (geminiKey() === '') {
             throw new DomainException('API key Gemini belum terpasang. Nota fisik tetap bisa disalin melalui formulir.');
         }
-        $upload = scanUpload($_FILES['nota_fisik'] ?? []);
+        $upload = $_FILES['nota_fisik'] ?? [];
+        if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            $upload = $_FILES['nota_kamera'] ?? $upload;
+        }
+        $upload = scanUpload($upload);
         if (scannedReceiptAlreadySaved($db, $upload['hash'])) {
             throw new DomainException('File nota ini sudah tercatat.');
         }

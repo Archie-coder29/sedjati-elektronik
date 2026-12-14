@@ -1,0 +1,177 @@
+{
+    const form = document.getElementById('scan-upload');
+    const openCamera = document.getElementById('scan-camera-open');
+    const openLabel = document.getElementById('scan-camera-label');
+    const closeCamera = document.getElementById('scan-camera-close');
+    const takePhoto = document.getElementById('scan-camera-take');
+    const nativeCamera = document.getElementById('scan-native-camera');
+    const openNative = document.getElementById('scan-native-open');
+    const filePicker = document.getElementById('scan-file');
+    const cameraPanel = document.getElementById('scan-camera-panel');
+    const video = document.getElementById('scan-camera-video');
+    const preview = document.getElementById('scan-photo-preview');
+    const status = document.getElementById('scan-upload-status');
+    const submit = document.getElementById('scan-upload-submit');
+    const geminiReady = !submit.disabled;
+    const supportedImages = ['image/jpeg', 'image/png', 'image/webp'];
+    const maxBytes = 5 * 1024 * 1024;
+    let cameraStream = null;
+    let cameraRequest = 0;
+    let previewUrl = '';
+
+    function stopCamera() {
+        cameraRequest += 1;
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(track => track.stop());
+            cameraStream = null;
+        }
+        video.srcObject = null;
+        cameraPanel.hidden = true;
+        takePhoto.disabled = true;
+        openCamera.disabled = false;
+    }
+
+    function clearPreview() {
+        preview.hidden = true;
+        preview.removeAttribute('src');
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = '';
+    }
+
+    function showSelection(input, takenWithCamera = false) {
+        stopCamera();
+        clearPreview();
+        const file = input.files[0];
+        if (file) {
+            const otherInput = input === filePicker ? nativeCamera : filePicker;
+            otherInput.value = '';
+        }
+        filePicker.required = !nativeCamera.files.length;
+        openLabel.textContent = takenWithCamera ? 'Foto Ulang' : 'Buka Kamera';
+        submit.disabled = true;
+        if (!file) {
+            status.textContent = '';
+            return;
+        }
+        if (!supportedImages.includes(file.type) && file.type !== 'application/pdf') {
+            status.textContent = 'Gunakan foto JPG, PNG, WebP, atau PDF. Untuk foto HEIC, pilih format JPG di kamera.';
+            return;
+        }
+        if (file.size === 0 || file.size > maxBytes) {
+            status.textContent = 'Ukuran file harus antara 1 byte dan 5 MB.';
+            return;
+        }
+        if (supportedImages.includes(file.type)) {
+            previewUrl = URL.createObjectURL(file);
+            preview.src = previewUrl;
+            preview.hidden = false;
+        }
+        status.textContent = takenWithCamera ? 'Periksa ketajaman foto sebelum membaca nota.' : file.name + ' siap diperiksa.';
+        submit.disabled = !geminiReady;
+    }
+
+    async function startCamera() {
+        if (!navigator.mediaDevices?.getUserMedia || typeof DataTransfer !== 'function') {
+            nativeCamera.click();
+            return;
+        }
+        const request = ++cameraRequest;
+        openCamera.disabled = true;
+        openNative.hidden = true;
+        cameraPanel.hidden = false;
+        status.textContent = 'Izinkan akses kamera untuk memfoto nota.';
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                audio: false,
+                video: {
+                    facingMode: { ideal: 'environment' },
+                    width: { ideal: 2560 },
+                    height: { ideal: 1920 },
+                },
+            });
+            if (request !== cameraRequest) {
+                stream.getTracks().forEach(track => track.stop());
+                return;
+            }
+            cameraStream = stream;
+            video.srcObject = stream;
+            await video.play();
+            if (request !== cameraRequest) return;
+            takePhoto.disabled = false;
+            status.textContent = 'Pastikan semua sisi nota terlihat dan tulisannya tajam.';
+        } catch (error) {
+            if (request !== cameraRequest) return;
+            stopCamera();
+            openNative.hidden = false;
+            const permissionDenied = error.name === 'NotAllowedError' || error.name === 'SecurityError';
+            status.textContent = permissionDenied
+                ? 'Izinkan kamera di pengaturan situs browser, lalu buka kembali. Kamu juga bisa memilih foto.'
+                : 'Kamera belum bisa dibuka. Pilih kamera perangkat atau unggah foto yang sudah diambil.';
+        }
+    }
+
+    function capturePhoto() {
+        if (!cameraStream || !video.videoWidth || !video.videoHeight) return;
+        const request = cameraRequest;
+        const scale = Math.min(1, 2400 / Math.max(video.videoWidth, video.videoHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        const context = canvas.getContext('2d');
+        if (!context) {
+            status.textContent = 'Foto belum berhasil diambil. Gunakan pilihan unggah foto.';
+            return;
+        }
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        takePhoto.disabled = true;
+        canvas.toBlob(blob => {
+            if (request !== cameraRequest) return;
+            if (!blob) {
+                takePhoto.disabled = false;
+                status.textContent = 'Foto belum berhasil diambil. Coba sekali lagi.';
+                return;
+            }
+            try {
+                const transfer = new DataTransfer();
+                transfer.items.add(new File([blob], 'nota-kamera.jpg', { type: 'image/jpeg' }));
+                filePicker.files = transfer.files;
+                showSelection(filePicker, true);
+                openCamera.focus();
+            } catch {
+                stopCamera();
+                openNative.hidden = false;
+                status.textContent = 'Pilih Kamera Perangkat untuk memasukkan hasil foto.';
+            }
+        }, 'image/jpeg', 0.92);
+    }
+
+    openCamera.hidden = false;
+    openCamera.addEventListener('click', startCamera);
+    openNative.addEventListener('click', () => nativeCamera.click());
+    closeCamera.addEventListener('click', () => {
+        stopCamera();
+        status.textContent = 'Kamera ditutup.';
+        openCamera.focus();
+    });
+    takePhoto.addEventListener('click', capturePhoto);
+    filePicker.addEventListener('change', () => showSelection(filePicker));
+    nativeCamera.addEventListener('change', () => showSelection(nativeCamera, true));
+    form.addEventListener('submit', () => {
+        stopCamera();
+        submit.disabled = true;
+        status.textContent = 'Sedang membaca nota…';
+    });
+    window.addEventListener('pagehide', () => {
+        stopCamera();
+        clearPreview();
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden && !cameraPanel.hidden) {
+            stopCamera();
+            status.textContent = 'Kamera ditutup saat halaman ditinggalkan.';
+        }
+    });
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) showSelection(nativeCamera.files.length ? nativeCamera : filePicker);
+    });
+}

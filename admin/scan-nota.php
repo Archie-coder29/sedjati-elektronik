@@ -15,21 +15,37 @@ $ready = geminiKey() !== '' && function_exists('curl_init');
         </div>
         <a class="btn btn-ghost" href="?view=<?= $incoming ? 'inbound' : 'dashboard' ?>">Pencatatan Manual</a>
     </div>
-    <?php if ($ready): ?>
-        <form method="POST" enctype="multipart/form-data" class="scan-upload" id="scan-upload">
-            <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
-            <input type="hidden" name="action" value="baca_nota_<?= e($suffix) ?>">
-            <label class="form-group">
-                <span class="form-label">Foto atau PDF nota</span>
-                <input type="file" name="nota_fisik" class="form-input" accept="image/jpeg,image/png,image/webp,application/pdf" required>
-                <small>JPG, PNG, WebP, atau PDF hingga 5 MB. File dikirim ke Gemini untuk dibaca.</small>
-            </label>
-            <button class="btn btn-amber" type="submit"><?= $draft ? 'Baca dan Ganti Draf' : 'Baca Nota' ?></button>
-            <span id="scan-upload-status" class="card-sub" role="status"></span>
-        </form>
-    <?php else: ?>
-        <p class="card-sub">Scan otomatis tersedia setelah API Gemini dikonfigurasi di server. Anda tetap bisa mencatat tanggal dan harga dari nota kertas.</p>
+    <?php if (!$ready): ?>
+        <p class="card-sub form-group">Kamera bisa dipakai untuk pratinjau. Pembacaan nota aktif setelah Gemini dikonfigurasi di server.</p>
     <?php endif; ?>
+    <form method="POST" enctype="multipart/form-data" id="scan-upload" class="form-group">
+        <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
+        <input type="hidden" name="action" value="baca_nota_<?= e($suffix) ?>">
+        <div class="scan-upload">
+            <button class="btn btn-amber" type="button" id="scan-camera-open" hidden>
+                <span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>
+                <span id="scan-camera-label">Buka Kamera</span>
+            </button>
+            <label class="scan-file-picker">
+                <span class="form-label">Pilih Foto atau PDF</span>
+                <input type="file" id="scan-file" name="nota_fisik" class="form-input" accept="image/jpeg,image/png,image/webp,application/pdf" required>
+            </label>
+            <input type="file" id="scan-native-camera" name="nota_kamera" accept="image/*" capture="environment" hidden>
+            <button class="btn btn-ghost" type="button" id="scan-native-open" hidden>Kamera Perangkat</button>
+        </div>
+        <div class="scan-camera" id="scan-camera-panel" hidden>
+            <video id="scan-camera-video" autoplay playsinline muted aria-label="Pratinjau kamera nota"></video>
+            <div class="scan-camera-actions">
+                <button class="btn btn-amber" type="button" id="scan-camera-take" disabled>Ambil Foto</button>
+                <button class="btn btn-ghost" type="button" id="scan-camera-close">Tutup Kamera</button>
+            </div>
+        </div>
+        <img id="scan-photo-preview" class="scan-photo-preview" alt="Foto nota yang akan dipindai" hidden>
+        <p id="scan-upload-status" class="card-sub scan-upload-status" role="status"></p>
+        <button class="btn btn-green" type="submit" id="scan-upload-submit" <?= $ready ? '' : 'disabled' ?>>
+            <?= $draft ? 'Baca dan Ganti Draf' : 'Baca Nota' ?>
+        </button>
+    </form>
     <form method="POST" <?= $draft ? 'data-confirm="Ganti draf ini dengan nota kertas baru?"' : '' ?>>
         <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
         <input type="hidden" name="action" value="salin_nota_<?= e($suffix) ?>">
@@ -168,3 +184,4 @@ $ready = geminiKey() !== '' && function_exists('curl_init');
 </section>
 <?php endif; ?>
 <script defer src="assets/js/receipt-scan.js"></script>
+<script defer src="assets/js/receipt-camera.js"></script>

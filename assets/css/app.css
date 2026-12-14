@@ -400,9 +400,15 @@ body {
 .inbound-item legend { padding: 0 4px; font-size: 12px; font-weight: 700; }
 .inbound-item > label { display: block; }
 .inbound-item [hidden] { display: none; }
-.scan-upload { display: flex; align-items: start; flex-wrap: wrap; gap: 12px; }
-.scan-upload input { max-width: 420px; }
-.scan-upload button { margin-top: 21px; }
+.scan-upload { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.scan-upload [hidden], .scan-camera[hidden], .scan-photo-preview[hidden] { display: none; }
+.scan-file-picker { flex: 0 1 360px; min-width: 0; }
+.scan-camera { width: min(100%, 540px); margin-bottom: 12px; }
+.scan-camera video, .scan-photo-preview { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: 8px; background: var(--slate-900); }
+.scan-camera-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.scan-photo-preview { width: min(100%, 540px); margin-bottom: 12px; }
+.scan-upload-status { margin-bottom: 12px; }
+.scan-upload-status:empty { display: none; }
 .scan-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .scan-fields label { min-width: 0; }
 .scan-line { border: 1px solid var(--slate-200); border-radius: 8px; margin-bottom: 12px; padding: 12px; min-width: 0; }
@@ -575,6 +581,23 @@ body {
    hanya tampil saat window.print()
 ============================================================ */
 .print-only { display: none; }
+
+@media screen and (max-width: 760px) {
+    .admin-shell .sidebar { position: relative; width: 100%; height: auto; }
+    .admin-shell .sidebar-logo { padding: 10px 88px 10px 12px; }
+    .admin-shell .sidebar-nav { display: flex; flex: none; overflow-x: auto; padding: 6px 8px; }
+    .admin-shell .sidebar-label, .admin-shell .sidebar-user { display: none; }
+    .admin-shell .sidebar-item { flex: none; margin: 0; padding: 8px; white-space: nowrap; }
+    .admin-shell .sidebar-footer { position: absolute; top: 8px; right: 8px; padding: 0; border: 0; }
+    .admin-shell .sidebar-footer .btn { padding: 8px; }
+    .admin-shell .main-wrap { margin-left: 0; }
+    .admin-shell .topbar { position: static; padding: 0 12px; }
+    .admin-shell .topbar-kanan { display: none; }
+    .admin-shell .page-content { padding: 12px; }
+    .admin-shell .col-2 { grid-template-columns: minmax(0, 1fr); }
+    .admin-shell .card-header { gap: 8px; flex-wrap: wrap; }
+    .scan-file-picker { flex-basis: 100%; }
+}
 
 @media print {
     .sidebar, .topbar, .toast-wrap, .modal-overlay,

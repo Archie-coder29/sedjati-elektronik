@@ -1,11 +1,3 @@
-const scanUpload = document.getElementById('scan-upload');
-if (scanUpload) {
-    scanUpload.addEventListener('submit', () => {
-        scanUpload.querySelector('button[type="submit"]').disabled = true;
-        document.getElementById('scan-upload-status').textContent = 'Sedang membaca nota…';
-    });
-}
-
 const receiptLines = document.getElementById('scan-receipt-lines');
 const addReceiptLine = document.getElementById('add-scan-line');
 const blankReceiptLine = document.getElementById('scan-line-template');
