@@ -8,6 +8,7 @@
                 <div class="card-title">Nota Penjualan Baru</div>
                 <div class="card-sub">Tambah beberapa item sekaligus dalam satu nota</div>
             </div>
+            <a class="btn btn-ghost btn-sm" href="?view=scan_jual">Scan Nota</a>
         </div>
 
         <!-- Input tambah item ke keranjang -->
@@ -28,7 +29,9 @@
                         $warn = $b['stok'] <= 0 ? ' ⚠ HABIS' : ($b['stok'] <= $b['min_stok'] ? ' ⚠ TIPIS' : '');
                         echo "<option value='" . e($b['kode']) . "' data-harga='" . (int) $b['harga']
                             . "' data-stok='" . (int) $b['stok'] . "' data-min='" . (int) $b['min_stok'] . "' data-nama='" . e($b['nama'])
-                            . "'>" . e($b['nama']) . " · Rp " . number_format($b['harga'], 0, ',', '.') . " (Sisa: {$b['stok']}){$warn}</option>";
+                            . "' data-unit='" . e(sellingUnit($b['satuan'])) . "' data-stock-label='" . e(displayStock($b['stok'], $b['satuan']))
+                            . "'>" . e($b['nama']) . " · Rp " . number_format($b['harga'], 0, ',', '.') . ' / ' . e(sellingUnit($b['satuan']))
+                            . ' (Sisa: ' . e(displayStock($b['stok'], $b['satuan'])) . "){$warn}</option>";
                     }
                     if ($kat_prev != '') echo "</optgroup>";
                     ?>
@@ -36,7 +39,7 @@
             </div>
             <div style="display:flex; gap:10px; align-items:flex-end;">
                 <div style="flex:1">
-                    <label class="form-label">Jumlah (Unit)</label>
+                    <label class="form-label" for="input_qty" id="label_qty">Jumlah</label>
                     <input type="number" id="input_qty" value="1" min="1" class="form-input"
                            style="font-size:18px; font-weight:700; height:46px; font-family:var(--font-mono);">
                 </div>
@@ -133,14 +136,14 @@
                         title="Klik untuk pilih barang ini">
                         <td class="fw-bold"><?= htmlspecialchars($row['nama']) ?></td>
                         <td><span class="bdg bdg-sky" style="font-size:11px"><?= htmlspecialchars($row['kategori']) ?></span></td>
-                        <td class="col-r mono">Rp <?= number_format($row['harga'],0,',','.') ?></td>
+                        <td class="col-r mono">Rp <?= number_format($row['harga'],0,',','.') ?> / <?= e(sellingUnit($row['satuan'])) ?></td>
                         <td class="col-c">
                             <?php if ($habis): ?>
                                 <span class="bdg bdg-slate">0 — Habis</span>
                             <?php elseif ($kritis): ?>
-                                <span class="bdg bdg-red">⚠ <?= $row['stok'] ?> unit</span>
+                                <span class="bdg bdg-red">⚠ <?= e(displayStock($row['stok'], $row['satuan'])) ?></span>
                             <?php else: ?>
-                                <span class="bdg bdg-green"><?= $row['stok'] ?> unit</span>
+                                <span class="bdg bdg-green"><?= e(displayStock($row['stok'], $row['satuan'])) ?></span>
                             <?php endif; ?>
                         </td>
                     </tr>

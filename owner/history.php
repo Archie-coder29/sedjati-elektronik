@@ -34,13 +34,15 @@ if ($f_sampai !== '') {
 $riwayat = $q_nota = null;
 $total_filter = ['t' => 0, 'c' => 0];
 if ($f_tipe !== 'keluar') {
-    $riwayat = $koneksi->query("SELECT * FROM penjualan WHERE tipe_transaksi = 'masuk' $whereDate ORDER BY tanggal DESC, id DESC LIMIT 100");
-    $incoming = $koneksi->query("SELECT SUM(total) AS t, COUNT(*) AS c FROM penjualan WHERE tipe_transaksi = 'masuk' $whereDate")->fetch_assoc();
+    $riwayat = $koneksi->query("SELECT p.*, s.no_fisik, s.catatan FROM penjualan p LEFT JOIN nota_scan s ON s.no_nota = p.no_nota
+        WHERE tipe_transaksi = 'masuk' $whereDate ORDER BY tanggal DESC, id DESC LIMIT 100");
+    $incoming = $koneksi->query("SELECT SUM(total) AS t, COUNT(DISTINCT no_nota) AS c FROM penjualan WHERE tipe_transaksi = 'masuk' $whereDate")->fetch_assoc();
     $total_filter['t'] += $incoming['t'] ?? 0;
     $total_filter['c'] += $incoming['c'];
 }
 if ($f_tipe !== 'masuk') {
-    $q_nota = $koneksi->query("SELECT * FROM nota WHERE 1=1 $whereDate ORDER BY tanggal DESC, id DESC LIMIT 100");
+    $q_nota = $koneksi->query("SELECT n.*, s.no_fisik FROM nota n LEFT JOIN nota_scan s ON s.no_nota = n.no_nota
+        WHERE 1=1 $whereDate ORDER BY tanggal DESC, id DESC LIMIT 100");
     $outgoing = $koneksi->query("SELECT SUM(total_nota) AS t, COUNT(*) AS c FROM nota WHERE 1=1 $whereDate")->fetch_assoc();
     $total_filter['t'] += $outgoing['t'] ?? 0;
     $total_filter['c'] += $outgoing['c'];
@@ -96,7 +98,9 @@ if ($f_tipe !== 'masuk') {
                 <?php if ($riwayat && $riwayat->num_rows > 0):
                     while ($row = $riwayat->fetch_assoc()): ?>
                 <tr>
-                    <td><span class="mono" style="color:var(--emerald-700); font-size:12px"><?= e($row['no_nota']) ?></span></td>
+                    <td><span class="mono" style="color:var(--emerald-700); font-size:12px"><?= e($row['no_nota']) ?></span>
+                        <?php if ($row['no_fisik']): ?><div class="card-sub">Fisik <?= e($row['no_fisik']) ?></div><?php endif; ?>
+                    </td>
                     <td style="font-size:12px; white-space:nowrap">
                         <?= date('d M Y', strtotime($row['tanggal'])) ?><br>
                         <span style="color:var(--slate-400)"><?= date('H:i', strtotime($row['tanggal'])) ?></span>
@@ -105,8 +109,10 @@ if ($f_tipe !== 'masuk') {
                         <div class="fw-bold"><?= e($row['nama_barang']?:$row['kode_barang']) ?></div>
                         <div style="font-size:11px; color:var(--slate-400)"><?= e($row['kode_barang']) ?></div>
                     </td>
-                    <td class="col-c"><span class="bdg bdg-green mono">+<?= $row['qty'] ?></span></td>
-                    <td style="font-size:12px; color:var(--slate-500)"><?= e($row['vendor']) ?></td>
+                    <td class="col-c"><span class="bdg bdg-green mono">+<?= e(displayReceiptQuantity($row)) ?></span></td>
+                    <td style="font-size:12px; color:var(--slate-500)"><?= e($row['vendor']) ?>
+                        <?php if ($row['catatan']): ?><div class="card-sub"><?= e($row['catatan']) ?></div><?php endif; ?>
+                    </td>
                     <td class="col-r mono fw-bold text-green">Rp <?= number_format($row['total'],0,',','.') ?></td>
                 </tr>
                 <?php endwhile; else: ?>
@@ -137,7 +143,9 @@ if ($f_tipe !== 'masuk') {
                         $is_expand = ($expand == $row['no_nota']);
                 ?>
                 <tr style="<?= $is_expand ? 'background:var(--amber-50)' : '' ?>">
-                    <td><span class="mono" style="color:var(--amber-600); font-size:12px; font-weight:700"><?= e($row['no_nota']) ?></span></td>
+                    <td><span class="mono" style="color:var(--amber-600); font-size:12px; font-weight:700"><?= e($row['no_nota']) ?></span>
+                        <?php if ($row['no_fisik']): ?><div class="card-sub">Fisik <?= e($row['no_fisik']) ?></div><?php endif; ?>
+                    </td>
                     <td style="font-size:12px; white-space:nowrap">
                         <?= date('d M Y', strtotime($row['tanggal'])) ?><br>
                         <span style="color:var(--slate-400)"><?= date('H:i', strtotime($row['tanggal'])) ?></span>
@@ -175,12 +183,12 @@ if ($f_tipe !== 'masuk') {
                                 </thead>
                                 <tbody>
                                     <?php while ($d = $q_detail->fetch_assoc()):
-                                        $harga_sat = $d['qty'] > 0 ? $d['total'] / $d['qty'] : 0;
+                                        $harga_sat = $d['harga_jual'] ?? ($d['qty'] > 0 ? $d['total'] / $d['qty'] : 0);
                                     ?>
                                     <tr style="border-top:1px solid #e2e8f020;">
                                         <td style="padding:5px 8px; font-weight:600"><?= e($d['nama_barang']) ?></td>
-                                        <td style="padding:5px 8px; text-align:center; font-family:var(--font-mono)"><?= $d['qty'] ?></td>
-                                        <td style="padding:5px 8px; text-align:right; font-family:var(--font-mono)">Rp <?= number_format($harga_sat,0,',','.') ?></td>
+                                        <td style="padding:5px 8px; text-align:center; font-family:var(--font-mono)"><?= e(displayReceiptQuantity($d)) ?></td>
+                                        <td style="padding:5px 8px; text-align:right; font-family:var(--font-mono)">Rp <?= number_format($harga_sat,0,',','.') ?> / <?= e($d['satuan_nota'] ?? sellingUnit($d['satuan'])) ?></td>
                                         <td style="padding:5px 8px; text-align:right; font-family:var(--font-mono); font-weight:700">Rp <?= number_format($d['total'],0,',','.') ?></td>
                                     </tr>
                                     <?php endwhile; ?>

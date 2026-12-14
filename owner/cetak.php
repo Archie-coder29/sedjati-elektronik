@@ -10,14 +10,14 @@
 
     // Rekap penjualan bulanan per barang
     $q_rekap = $koneksi->query("
-        SELECT nama_barang, kode_barang,
+        SELECT nama_barang, kode_barang, satuan,
                SUM(CASE WHEN tipe_transaksi='keluar' THEN qty  ELSE 0 END) as qty_keluar,
                SUM(CASE WHEN tipe_transaksi='keluar' THEN total ELSE 0 END) as nilai_keluar,
                SUM(CASE WHEN tipe_transaksi='masuk'  THEN qty  ELSE 0 END) as qty_masuk,
                SUM(CASE WHEN tipe_transaksi='masuk'  THEN total ELSE 0 END) as nilai_masuk
         FROM penjualan
         WHERE DATE_FORMAT(tanggal,'%Y-%m') = '" . $koneksi->real_escape_string($bln_cetak) . "'
-        GROUP BY kode_barang, nama_barang
+        GROUP BY kode_barang, nama_barang, satuan
         ORDER BY nama_barang
     ");
 
@@ -46,6 +46,7 @@
 
     // Stok saat ini
     $q_stok_print = $koneksi->query("SELECT * FROM barang ORDER BY kategori, nama");
+    $daftar_kulakan = restockList(inventoryDemand($koneksi));
 ?>
 
 <!-- Pilih bulan -->
@@ -70,8 +71,9 @@
     <div style="background:var(--sky-50); border:1px solid #7dd3fc; border-radius:8px; padding:12px 16px; font-size:13px; color:var(--sky-700);">
         <strong>Laporan yang akan dicetak:</strong> (1) Rekap Pembelian Supplier &amp; Stok Masuk &nbsp;|&nbsp;
         (2) Stok Barang Aktif &nbsp;|&nbsp;
-        (3) Rekap Pemasukan &amp; Pengeluaran Bulanan &nbsp;|&nbsp;
-        (4) Transaksi Harian
+        (3) Kebutuhan Kulakan &nbsp;|&nbsp;
+        (4) Rekap Pemasukan &amp; Pengeluaran Bulanan &nbsp;|&nbsp;
+        (5) Transaksi Harian
     </div>
 </div>
 
@@ -127,7 +129,7 @@
                 <th>Nama Barang</th>
                 <th>Vendor / Supplier</th>
                 <th class="c">Qty</th>
-                <th class="r">Harga Beli/pcs</th>
+                <th class="r">Harga Beli per Satuan</th>
                 <th class="r">Total Pembelian</th>
             </tr></thead>
             <tbody>
@@ -141,8 +143,8 @@
                     <td><?= date('d/m/Y', strtotime($row['tanggal'])) ?></td>
                     <td><?= htmlspecialchars($row['nama_barang']?:$row['kode_barang']) ?></td>
                     <td><?= htmlspecialchars($row['vendor']) ?></td>
-                    <td class="c mono-print"><?= $row['qty'] ?></td>
-                    <td class="r mono-print">Rp <?= number_format($row['harga_beli'],0,',','.') ?></td>
+                    <td class="c mono-print"><?= e(displayReceiptQuantity($row)) ?></td>
+                    <td class="r mono-print">Rp <?= number_format($row['harga_beli'],0,',','.') ?> / <?= e($row['satuan_nota'] ?? $row['satuan']) ?></td>
                     <td class="r mono-print">Rp <?= number_format($row['total'],0,',','.') ?></td>
                 </tr>
                 <?php endwhile; ?>
@@ -180,17 +182,25 @@
                     <td class="mono-print"><?= htmlspecialchars($row['kode']) ?></td>
                     <td><?= htmlspecialchars($row['nama']) ?></td>
                     <td><?= htmlspecialchars($row['kategori']) ?></td>
-                    <td class="c mono-print" style="<?= $kritis ? 'color:red;font-weight:700' : '' ?>"><?= $row['stok'] ?> unit</td>
-                    <td class="c mono-print"><?= $row['min_stok'] ?> unit</td>
+                    <td class="c mono-print" style="<?= $kritis ? 'color:red;font-weight:700' : '' ?>"><?= e(displayStock($row['stok'], $row['satuan'])) ?></td>
+                    <td class="c mono-print"><?= e(displayStock($row['min_stok'], $row['satuan'])) ?></td>
                     <td class="c"><?= $row['aktif'] ? ($kritis ? '⚠ KRITIS' : '✔ AMAN') : 'Nonaktif' ?></td>
-                    <td class="r mono-print">Rp <?= number_format($row['harga'],0,',','.') ?></td>
+                    <td class="r mono-print">Rp <?= number_format($row['harga'],0,',','.') ?> / <?= e(sellingUnit($row['satuan'])) ?></td>
                 </tr>
                 <?php endwhile; ?>
             </tbody>
         </table>
     </div>
 
-    <!-- HALAMAN 4: Rekap pemasukan & pengeluaran bulanan per barang -->
+    <div class="print-section">
+        <div class="print-header">
+            <h1>DAFTAR KEBUTUHAN KULAKAN</h1>
+            <p>Per <?= date('d/m/Y') ?> &nbsp;|&nbsp; <?= e($nama_toko) ?></p>
+        </div>
+        <?php require __DIR__ . '/tabel-kulakan.php'; ?>
+    </div>
+
+    <!-- Rekap pemasukan & pengeluaran bulanan per barang -->
     <div class="print-section">
         <div class="print-header">
             <h1>REKAP PEMASUKAN &amp; PENGELUARAN — <?= strtoupper($bln_label) ?></h1>
@@ -218,9 +228,9 @@
                 <tr>
                     <td class="mono-print" style="font-size:10px"><?= e($row['kode_barang']) ?></td>
                     <td><?= htmlspecialchars($row['nama_barang']?:$row['kode_barang']) ?></td>
-                    <td class="c mono-print"><?= $row['qty_masuk'] ?></td>
+                    <td class="c mono-print"><?= e(displayStock($row['qty_masuk'], $row['satuan'])) ?></td>
                     <td class="r mono-print">Rp <?= number_format($row['nilai_masuk'],0,',','.') ?></td>
-                    <td class="c mono-print"><?= $row['qty_keluar'] ?></td>
+                    <td class="c mono-print"><?= e(displayStock($row['qty_keluar'], $row['satuan'])) ?></td>
                     <td class="r mono-print">Rp <?= number_format($row['nilai_keluar'],0,',','.') ?></td>
                     <td class="r mono-print" style="<?= $selisih >= 0 ? 'color:green' : 'color:red' ?>">
                         Rp <?= number_format($selisih,0,',','.') ?>

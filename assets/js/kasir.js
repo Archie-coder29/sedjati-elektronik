@@ -1,42 +1,57 @@
-var keranjang = []; // array of {kode, nama, harga, qty}
+var keranjang = [];
+
+function saleQuantity(value, unit) {
+    const parts = value.match(/^(\d{1,10})(?:[.,](\d{1,2}))?$/);
+    if (!parts || (parts[2] && unit !== 'm')) return null;
+    const baseQuantity = unit === 'm'
+        ? Number(parts[1]) * 100 + Number((parts[2] || '').padEnd(2, '0'))
+        : Number(parts[1]);
+    return baseQuantity >= 1 && baseQuantity <= 2147483647 ? baseQuantity : null;
+}
 
 function updateInfoBarang() {
     var sel  = document.getElementById('pilih_barang');
     var info = document.getElementById('info_barang');
     var opt  = sel.options[sel.selectedIndex];
+    var input = document.getElementById('input_qty');
+    var unit = opt.dataset.unit;
+    input.min = unit === 'm' ? '0.01' : '1';
+    input.step = input.min;
+    if (saleQuantity(input.value, unit) === null) input.value = '1';
+    document.getElementById('label_qty').textContent = unit ? 'Jumlah (' + unit + ')' : 'Jumlah';
     if (!sel.value) { info.textContent = ''; return; }
     var stok = parseInt(opt.getAttribute('data-stok'));
     var min  = parseInt(opt.getAttribute('data-min'));
-    if (stok <= 0)
-        info.innerHTML = '<span style="color:var(--red-600)">⚠ Stok habis — tetap bisa dicatat.</span>';
-    else if (stok <= min)
-        info.innerHTML = '<span style="color:var(--amber-600)">⚠ Sisa stok tipis: ' + stok + ' unit.</span>';
-    else
-        info.textContent = 'Stok tersedia: ' + stok + ' unit';
+    info.style.color = stok <= 0 ? 'var(--red-600)' : (stok <= min ? 'var(--amber-600)' : 'var(--slate-500)');
+    info.textContent = stok <= 0 ? '⚠ Stok habis — tetap bisa dicatat.'
+        : (stok <= min ? '⚠ Sisa stok tipis: ' : 'Stok tersedia: ') + opt.dataset.stockLabel;
 }
 
 function tambahKeKeranjang() {
     var sel  = document.getElementById('pilih_barang');
-    var qty  = parseInt(document.getElementById('input_qty').value) || 1;
     var kode = sel.value;
     if (!kode) { alert('Pilih barang dulu!'); return; }
 
     var opt   = sel.options[sel.selectedIndex];
     var nama  = opt.dataset.nama;
     var harga = Number(opt.dataset.harga);
+    var unit = opt.dataset.unit;
+    var qty = saleQuantity(document.getElementById('input_qty').value, unit);
+    if (qty === null) { alert('Masukkan jumlah yang valid.'); return; }
 
     // Kalau sudah ada di keranjang, tambah qty-nya
     var idx = keranjang.findIndex(function(x){ return x.kode === kode; });
     if (idx >= 0) {
+        if (keranjang[idx].qty + qty > 2147483647) { alert('Jumlah barang melebihi batas.'); return; }
         keranjang[idx].qty += qty;
     } else {
-        keranjang.push({ kode: kode, nama: nama, harga: harga, qty: qty });
+        keranjang.push({ kode: kode, nama: nama, harga: harga, qty: qty, unit: unit });
     }
 
     // Reset input
     document.getElementById('pilih_barang').value = '';
     document.getElementById('input_qty').value = 1;
-    document.getElementById('info_barang').textContent = '';
+    updateInfoBarang();
 
     renderKeranjang();
 }
@@ -47,7 +62,13 @@ function hapusDariKeranjang(idx) {
 }
 
 function ubahQty(idx, val) {
-    keranjang[idx].qty = Math.max(1, parseInt(val) || 1);
+    var item = keranjang[idx];
+    var qty = saleQuantity(val, item.unit);
+    if (qty === null) {
+        alert('Masukkan jumlah yang valid.');
+    } else {
+        item.qty = qty;
+    }
     renderKeranjang();
 }
 
@@ -96,17 +117,21 @@ function renderKeranjang() {
     btnSave.style.opacity = '1';
     badge.textContent = keranjang.length + ' item';
 
-    var grandTotal = 0;
+    var grandTotal = 0n;
     keranjang.forEach(function(item, i) {
-        var sub = item.harga * item.qty;
+        var sub = BigInt(item.harga) * BigInt(item.qty);
+        var meter = item.unit === 'm';
+        var inputQty = meter ? item.qty / 100 : item.qty;
+        var step = meter ? '0.01' : '1';
+        if (meter) sub = (sub + 50n) / 100n;
         grandTotal += sub;
 
         // Baris tabel
         var tr = document.createElement('tr');
         tr.innerHTML =
             '<td><div class="fw-bold" style="font-size:13px"></div>' +
-            '<div style="font-size:11px;color:var(--slate-400)">Rp ' + item.harga.toLocaleString('id-ID') + ' / unit</div></td>' +
-            '<td class="col-c"><input type="number" value="' + item.qty + '" min="1" ' +
+            '<div class="harga-satuan" style="font-size:11px;color:var(--slate-400)"></div></td>' +
+            '<td class="col-c"><input type="number" value="' + inputQty + '" min="' + step + '" step="' + step + '" ' +
             'style="width:60px;text-align:center;border:1px solid var(--slate-300);border-radius:6px;padding:4px;font-family:var(--font-mono);font-weight:700;" ' +
             'onchange="ubahQty(' + i + ', this.value)"></td>' +
             '<td class="col-r mono fw-bold">Rp ' + sub.toLocaleString('id-ID') + '</td>' +
@@ -114,6 +139,7 @@ function renderKeranjang() {
             'class="btn btn-ghost btn-sm" style="padding:4px 8px;color:var(--red-600);">' +
             '<span class="material-symbols-outlined" style="font-size:16px">close</span></button></td>';
         tr.querySelector(".fw-bold").textContent = item.nama;
+        tr.querySelector('.harga-satuan').textContent = 'Rp ' + item.harga.toLocaleString('id-ID') + ' / ' + item.unit;
         tbody.appendChild(tr);
 
         // Hidden input untuk form submit

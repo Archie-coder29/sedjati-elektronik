@@ -63,32 +63,59 @@ function saleItems(): array
 
 function saveSale(mysqli $db, array $user): void
 {
-    $items = saleItems();
+    $items = [];
+    foreach (saleItems() as $code => $qty) {
+        $items[] = ['code' => (string) $code, 'qty' => $qty];
+    }
     $description = postText('deskripsi');
     if (!lengthAtMost($description, 255)) {
         throw new DomainException('Catatan nota maksimal 255 karakter.');
     }
 
+    recordSale($db, $user, $items, $description);
+}
+
+function recordSale(mysqli $db, array $user, array $items, string $description, ?array $source = null): void
+{
     $db->begin_transaction();
     try {
         $receipt = nextReceiptNumber($db, 'POS');
-        $date = date('Y-m-d H:i:s');
+        if ($source !== null) {
+            linkScannedReceipt($db, $source, $receipt, 'keluar');
+        }
+        $date = $source['date'] ?? date('Y-m-d H:i:s');
         $grandTotal = 0;
         $lowStock = false;
-        $product = $db->prepare('SELECT kode, nama, harga, stok, min_stok FROM barang WHERE kode = ? AND aktif = 1 FOR UPDATE');
+        $product = $db->prepare('SELECT kode, nama, harga, stok, min_stok, satuan, satuan_kemasan, isi_kemasan
+            FROM barang WHERE kode = ? AND aktif = 1 FOR UPDATE');
         $stock = $db->prepare('UPDATE barang SET stok = stok - ? WHERE kode = ?');
-        $line = $db->prepare("INSERT INTO penjualan (no_nota, kode_barang, nama_barang, qty, total, tipe_transaksi, tanggal)
-            VALUES (?, ?, ?, ?, ?, 'keluar', ?)");
+        $line = $db->prepare("INSERT INTO penjualan
+            (no_nota, kode_barang, nama_barang, qty, total, tipe_transaksi, tanggal, satuan, harga_jual, satuan_nota, qty_nota)
+            VALUES (?, ?, ?, ?, ?, 'keluar', ?, ?, ?, ?, ?)");
 
-        foreach ($items as $requestedCode => $qty) {
+        usort($items, static fn (array $a, array $b): int => strcmp($a['code'], $b['code']));
+        foreach ($items as $item) {
+            $requestedCode = $item['code'];
             $product->bind_param('s', $requestedCode);
             $product->execute();
             $row = $product->get_result()->fetch_assoc();
             if (!$row) {
                 throw new DomainException('Barang ' . $requestedCode . ' tidak ditemukan atau sudah nonaktif.');
             }
+            $receiptUnit = null;
+            $originalQty = null;
+            $price = (int) $row['harga'];
+            if ($source === null) {
+                $qty = $item['qty'];
+                $subtotal = transactionAmount($qty, $price, sellingUnit($row['satuan']));
+            } else {
+                [$qty, $subtotal, $receiptUnit, $originalQty] = receiptLineValues($item, $row);
+                $price = $item['price'];
+            }
             $remaining = (int) $row['stok'] - $qty;
-            $subtotal = (int) $row['harga'] * $qty;
+            if ($source !== null && $remaining < 0) {
+                throw new DomainException("Stok {$row['nama']} tidak mencukupi. Periksa jumlah atau catat penerimaan barang lebih dulu.");
+            }
             if ($remaining < -2147483648 || $subtotal > PHP_INT_MAX - $grandTotal) {
                 throw new DomainException('Jumlah atau nilai barang melampaui batas penyimpanan.');
             }
@@ -97,9 +124,10 @@ function saveSale(mysqli $db, array $user): void
             $lowStock = $lowStock || $remaining <= (int) $row['min_stok'];
             $stock->bind_param('is', $qty, $row['kode']);
             $stock->execute();
-            $line->bind_param('sssiis', $receipt, $row['kode'], $row['nama'], $qty, $subtotal, $date);
+            $line->bind_param('sssiississ', $receipt, $row['kode'], $row['nama'], $qty, $subtotal, $date, $row['satuan'], $price, $receiptUnit, $originalQty);
             $line->execute();
         }
+        checkReceiptTotal($source, $grandTotal);
 
         $itemCount = count($items);
         $header = $db->prepare('INSERT INTO nota (no_nota, tanggal, deskripsi, total_nota, jml_item, dibuat_oleh)
@@ -116,43 +144,158 @@ function saveSale(mysqli $db, array $user): void
     flash('success', $message . ($lowStock ? '. Periksa barang dengan stok menipis atau habis.' : '.'));
 }
 
+function inboundItems(): array
+{
+    $rows = $_POST['barang_masuk'] ?? [[
+        'kode' => postText('kode_barang'),
+        'qty' => $_POST['qty'] ?? '',
+        'harga' => $_POST['harga_beli'] ?? '',
+        'satuan' => '',
+    ]];
+    if (!is_array($rows) || !$rows || count($rows) > 100) {
+        throw new DomainException('Satu nota harus berisi 1 sampai 100 baris barang.');
+    }
+    $items = [];
+    foreach ($rows as $row) {
+        $code = $row['kode'] ?? null;
+        $qty = $row['qty'] ?? null;
+        $unit = $row['satuan'] ?? null;
+        $price = filter_var($row['harga'] ?? '', FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 0, 'max_range' => 2147483647],
+        ]);
+        if (!is_string($code) || $code === '' || !lengthAtMost($code, 20)
+            || !is_string($unit) || !is_string($qty) || $price === false) {
+            throw new DomainException('Lengkapi barang, jumlah, satuan, dan harga beli di setiap baris.');
+        }
+        $items[] = ['code' => $code, 'qty' => trim($qty), 'unit' => $unit, 'price' => $price];
+    }
+    return $items;
+}
+
 function saveInbound(mysqli $db): void
 {
-    $code = postText('kode_barang');
-    $qty = positiveQuantity($_POST['qty'] ?? '');
+    $items = inboundItems();
     $vendor = postText('vendor');
-    $price = filter_var($_POST['harga_beli'] ?? '', FILTER_VALIDATE_INT, [
-        'options' => ['min_range' => 0, 'max_range' => 2147483647],
-    ]);
-    if ($code === '' || !lengthAtMost($code, 20) || $vendor === '' || !lengthAtMost($vendor, 150) || $price === false) {
-        throw new DomainException('Lengkapi barang, vendor, dan harga beli dengan benar.');
+    $token = postText('simpan_token');
+    if ($vendor === '' || !lengthAtMost($vendor, 150)) {
+        throw new DomainException('Lengkapi nama vendor terlebih dahulu.');
     }
+    if ((array_key_exists('barang_masuk', $_POST) || $token !== '') && !preg_match('/\A[a-f0-9]{32}\z/', $token)) {
+        throw new DomainException('Muat ulang halaman sebelum menyimpan nota masuk.');
+    }
+    recordInbound($db, $items, $vendor, $token);
+}
 
+function receiptLineValues(array $item, array $product): array
+{
+    $baseUnit = $product['satuan'];
+    $unit = $item['unit'] === '' ? $baseUnit : $item['unit'];
+    $price = $item['price'];
+    if ($unit === 'm' && $baseUnit === 'cm') {
+        $qty = meterQuantityInCm($item['qty']);
+        $calculated = transactionAmount($qty, $price, $unit);
+        $originalQty = number_format($qty / 100, 2, '.', '');
+    } elseif ($unit === $baseUnit || ($unit === $product['satuan_kemasan'] && (int) $product['isi_kemasan'] > 0)) {
+        $count = positiveQuantity($item['qty']);
+        $qty = $unit === $baseUnit ? $count : $count * (int) $product['isi_kemasan'];
+        $calculated = $count * $price;
+        $originalQty = (string) $count;
+    } else {
+        throw new DomainException("Satuan $unit tidak berlaku untuk {$product['kode']}.");
+    }
+    if ($qty > 2147483647) {
+        throw new DomainException("Jumlah {$product['kode']} melebihi batas penyimpanan.");
+    }
+    return [$qty, $item['subtotal'] ?? $calculated, $unit, $originalQty];
+}
+
+function addReceiptAmount(int $sum, int $amount): int
+{
+    if ($amount > PHP_INT_MAX - $sum) {
+        throw new DomainException('Total nota melampaui batas penyimpanan.');
+    }
+    return $sum + $amount;
+}
+
+function checkReceiptTotal(?array $source, int $total): void
+{
+    if ($source !== null && $source['total'] !== $total) {
+        throw new DomainException('Total baris tidak sama dengan total nota. Cocokkan jumlah, harga, dan nilai akhir tiap baris.');
+    }
+}
+
+function recordInbound(mysqli $db, array $items, string $vendor, string $token = '', ?array $source = null): void
+{
     $db->begin_transaction();
     try {
         $receipt = nextReceiptNumber($db, 'STK');
-        $stmt = $db->prepare('SELECT kode, nama, stok FROM barang WHERE kode = ? AND aktif = 1 FOR UPDATE');
-        $stmt->bind_param('s', $code);
-        $stmt->execute();
-        $product = $stmt->get_result()->fetch_assoc();
-        if (!$product || (int) $product['stok'] + $qty > 2147483647) {
-            throw new DomainException('Barang tidak aktif, tidak ditemukan, atau jumlah stok melebihi batas.');
+        if ($source !== null) {
+            linkScannedReceipt($db, $source, $receipt, 'masuk', $vendor);
         }
-        $date = date('Y-m-d H:i:s');
-        $total = $qty * $price;
+        if ($token !== '') {
+            $claim = $db->prepare('INSERT IGNORE INTO penerimaan_submit (token, no_nota) VALUES (?, ?)');
+            $claim->bind_param('ss', $token, $receipt);
+            $claim->execute();
+            if ($claim->affected_rows === 0) {
+                $db->rollback();
+                flash('success', 'Nota masuk ini sudah tersimpan.');
+                return;
+            }
+        }
+        foreach ($items as $item) {
+            if (isset($item['new_product'])) {
+                createCatalogProduct($db, $item['new_product']);
+            }
+        }
+        $date = $source['date'] ?? date('Y-m-d H:i:s');
+        $find = $db->prepare('SELECT kode, nama, stok, satuan, satuan_kemasan, isi_kemasan FROM barang WHERE kode = ? AND aktif = 1 FOR UPDATE');
+        $codes = array_unique(array_column($items, 'code'));
+        sort($codes, SORT_STRING);
+        $products = [];
+        $stockBySku = [];
+        foreach ($codes as $code) {
+            $find->bind_param('s', $code);
+            $find->execute();
+            $product = $find->get_result()->fetch_assoc();
+            if (!$product) {
+                throw new DomainException("Barang $code tidak ditemukan atau sudah nonaktif.");
+            }
+            $products[$code] = $product;
+            $stockBySku[$product['kode']] = (int) $product['stok'];
+        }
+
         $stock = $db->prepare('UPDATE barang SET stok = stok + ? WHERE kode = ?');
-        $stock->bind_param('is', $qty, $product['kode']);
-        $stock->execute();
         $line = $db->prepare("INSERT INTO penjualan
-            (no_nota, kode_barang, nama_barang, qty, total, tipe_transaksi, tanggal, vendor, harga_beli)
-            VALUES (?, ?, ?, ?, ?, 'masuk', ?, ?, ?)");
-        $line->bind_param('sssiissi', $receipt, $product['kode'], $product['nama'], $qty, $total, $date, $vendor, $price);
-        $line->execute();
+            (no_nota, kode_barang, nama_barang, qty, total, tipe_transaksi, tanggal, vendor, harga_beli, satuan, satuan_nota, qty_nota)
+            VALUES (?, ?, ?, ?, ?, 'masuk', ?, ?, ?, ?, ?, ?)");
+        $grandTotal = 0;
+        foreach ($items as $item) {
+            $product = $products[$item['code']];
+            $code = $product['kode'];
+            $baseUnit = $product['satuan'];
+            $price = $item['price'];
+            [$qty, $amount, $unit, $originalQty] = receiptLineValues($item, $product);
+            $grandTotal = addReceiptAmount($grandTotal, $amount);
+            $stockBySku[$code] += $qty;
+            if ($qty > 2147483647 || $stockBySku[$code] > 2147483647) {
+                throw new DomainException("Jumlah stok $code melebihi batas.");
+            }
+
+            $stock->bind_param('is', $qty, $code);
+            $stock->execute();
+            $line->bind_param('sssiississs', $receipt, $code, $product['nama'], $qty, $amount, $date, $vendor, $price, $baseUnit, $unit, $originalQty);
+            $line->execute();
+        }
+        checkReceiptTotal($source, $grandTotal);
+        if ($source !== null) {
+            rememberVendorAliases($db, $vendor, $items);
+        }
         $db->commit();
     } catch (Throwable $error) {
         $db->rollback();
         throw $error;
     }
 
-    flash('success', "$receipt — Stok {$product['nama']} bertambah $qty unit dari $vendor!");
+    $itemCount = count($items);
+    flash('success', "Nota $receipt dari $vendor berhasil disimpan ($itemCount baris barang).");
 }

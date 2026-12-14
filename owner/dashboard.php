@@ -25,46 +25,29 @@
     // DATA UNTUK AI INSIGHT
     // ============================================================
 
-    // 1. Barang dengan penjualan 30 hari terakhir
-    $q_jual30 = $koneksi->query("
-        SELECT b.kode, b.nama, b.kategori, b.stok, b.min_stok, b.harga,
-               COALESCE(SUM(p.qty), 0)   AS total_terjual,
-               COALESCE(SUM(p.total), 0) AS nilai_terjual,
-               COUNT(p.id)               AS frekuensi
-        FROM barang b
-        LEFT JOIN penjualan p
-               ON p.kode_barang = b.kode
-              AND p.tipe_transaksi = 'keluar'
-              AND p.tanggal >= DATE_SUB(NOW(), INTERVAL 30 DAY)
-        WHERE b.aktif = 1
-        GROUP BY b.kode, b.nama, b.kategori, b.stok, b.min_stok, b.harga
-    ");
-
-    $semua_brg       = [];
-    $rekomendasi_restok   = [];   // stok kritis + laku
+    $semua_brg = inventoryDemand($koneksi);
+    $daftar_kulakan = restockList($semua_brg);
+    $kulakan_sku = array_column($daftar_kulakan, null, 'kode');
+    $rekomendasi_restok = array_slice($daftar_kulakan, 0, 5);
     $rekomendasi_kurangi  = [];   // tidak laku + stok masih banyak
     $rekomendasi_push     = [];   // penjualan rendah tapi margin bagus / belum pernah dipromosikan
 
-    $total_terjual_all = 0;
-    while ($rb = $q_jual30->fetch_assoc()) {
-        $semua_brg[]        = $rb;
-        $total_terjual_all += $rb['total_terjual'];
+    $salesByUnit = [];
+    foreach ($semua_brg as $rb) {
+        $unit = $rb['satuan'];
+        $salesByUnit[$unit] ??= ['total' => 0, 'count' => 0];
+        $salesByUnit[$unit]['total'] += $rb['total_terjual'];
+        $salesByUnit[$unit]['count']++;
     }
 
-    // Hitung rata-rata penjualan untuk benchmark
-    $avg_terjual = count($semua_brg) > 0 ? $total_terjual_all / count($semua_brg) : 0;
-
     foreach ($semua_brg as $b) {
+        $unitSales = $salesByUnit[$b['satuan']];
+        $avg_terjual = $unitSales['total'] / $unitSales['count'];
+        $b['avg_terjual'] = $avg_terjual;
         $kritis        = $b['stok'] <= $b['min_stok'];
         $stok_banyak   = $b['stok'] >= $b['min_stok'] * 3;
-        $laku          = $b['total_terjual'] >= $avg_terjual * 0.6;   // minimal 60% dari rata-rata
         $tidak_laku    = $b['total_terjual'] <= $avg_terjual * 0.2;   // di bawah 20% rata-rata
         $margin_bagus  = $b['harga'] >= 25000;                          // harga jual ≥ 25rb = margin layak
-
-        // Restok segera: stok kritis & barang laku
-        if ($kritis && $b['total_terjual'] > 0) {
-            $rekomendasi_restok[] = $b;
-        }
 
         // Kurangi stok: tidak laku & stok masih banyak
         if ($tidak_laku && $stok_banyak) {
@@ -78,15 +61,14 @@
         }
     }
 
-    // Urutkan: restok → yang stoknya paling kritis duluan
-    usort($rekomendasi_restok,  function($a,$b){ return $a['stok'] - $b['stok']; });
     // Kurangi → yang paling tidak laku duluan
-    usort($rekomendasi_kurangi, function($a,$b){ return $a['total_terjual'] - $b['total_terjual']; });
+    usort($rekomendasi_kurangi, function ($a, $b) {
+        return ($a['total_terjual'] / max(1, $a['avg_terjual'])) <=> ($b['total_terjual'] / max(1, $b['avg_terjual']));
+    });
     // Push → yang margin paling tinggi duluan
     usort($rekomendasi_push,    function($a,$b){ return $b['harga'] - $a['harga']; });
 
     // Batasi masing-masing 5 item
-    $rekomendasi_restok  = array_slice($rekomendasi_restok,  0, 5);
     $rekomendasi_kurangi = array_slice($rekomendasi_kurangi, 0, 5);
     $rekomendasi_push    = array_slice($rekomendasi_push,    0, 6);
 
@@ -145,21 +127,18 @@
 </div>
 
 <!-- ============================================================ -->
-<!-- AI INSIGHT PANEL                                             -->
+<!-- REKOMENDASI STOK                                             -->
 <!-- ============================================================ -->
 <div class="ai-panel">
     <div class="ai-panel-header">
         <div style="display:flex; align-items:center; gap:12px;">
             <div class="ai-badge-icon">✦</div>
             <div>
-                <div class="ai-panel-title">Rekomendasi Cerdas Sedjati</div>
+                <div class="ai-panel-title">Rekomendasi Stok</div>
                 <div class="ai-panel-sub">Analisis otomatis berdasarkan data transaksi 30 hari terakhir · Diperbarui: <?= $insight_time ?></div>
             </div>
         </div>
-        <div style="display:flex; gap:8px;">
-            <span class="ai-status-dot"></span>
-            <span style="font-size:12px; color:#a5f3c3; font-weight:600;">Analisis Aktif</span>
-        </div>
+        <a class="btn btn-slate btn-sm" href="?view=kulakan">Lihat Daftar Kulakan</a>
     </div>
 
     <div class="ai-grid">
@@ -171,7 +150,7 @@
                 PRIORITAS RESTOK SEGERA
             </div>
             <div class="ai-card-desc">
-                Barang berikut stoknya kritis <em>dan</em> memiliki penjualan aktif dalam 30 hari terakhir. Kulakan sesegera mungkin agar tidak kehilangan penjualan.
+                Saran menggunakan stok minimum, penjualan 30 hari terakhir, dan waktu tunggu vendor. Jumlah dibulatkan ke kemasan beli jika tersedia.
             </div>
             <?php if (count($rekomendasi_restok) > 0): ?>
             <div class="ai-item-list">
@@ -181,12 +160,15 @@
                         <div class="ai-item-nama"><?= htmlspecialchars($item['nama']) ?></div>
                         <div class="ai-item-meta">
                             <span class="ai-meta-tag"><?= htmlspecialchars($item['kategori']) ?></span>
-                            <span class="ai-meta-tag ai-tag-red">Terjual <?= $item['total_terjual'] ?> unit / 30 hari</span>
+                            <span class="ai-meta-tag ai-tag-red">Terjual <?= e(displayStock($item['total_terjual'], $item['satuan'])) ?> / 30 hari</span>
+                            <?php if ($item['hari_tunggu'] !== null): ?>
+                            <span class="ai-meta-tag"><?= (int) $item['hari_tunggu'] ?> hari tunggu</span>
+                            <?php endif; ?>
                         </div>
                     </div>
                     <div class="ai-item-right">
-                        <div class="ai-stok-now">Sisa: <strong><?= $item['stok'] ?></strong></div>
-                        <div class="ai-stok-saran">Kulak min. <strong><?= $item['min_stok'] * 3 ?></strong></div>
+                        <div class="ai-stok-now">Sisa: <strong><?= e(displayStock($item['stok'], $item['satuan'])) ?></strong></div>
+                        <div class="ai-stok-saran">Saran kulak <strong><?= e($item['suggestion']) ?></strong></div>
                     </div>
                 </div>
                 <?php endforeach; ?>
@@ -214,12 +196,12 @@
                         <div class="ai-item-meta">
                             <span class="ai-meta-tag"><?= htmlspecialchars($item['kategori']) ?></span>
                             <span class="ai-meta-tag ai-tag-amber">
-                                <?= $item['total_terjual'] == 0 ? 'Belum terjual 30 hari' : 'Terjual hanya '.$item['total_terjual'].' unit' ?>
+                                <?= $item['total_terjual'] == 0 ? 'Belum terjual 30 hari' : 'Terjual hanya ' . e(displayStock($item['total_terjual'], $item['satuan'])) ?>
                             </span>
                         </div>
                     </div>
                     <div class="ai-item-right">
-                        <div class="ai-stok-now">Stok: <strong><?= $item['stok'] ?></strong></div>
+                        <div class="ai-stok-now">Stok: <strong><?= e(displayStock($item['stok'], $item['satuan'])) ?></strong></div>
                         <div class="ai-stok-saran" style="color:#fbbf24">Tahan kulakan</div>
                     </div>
                 </div>
@@ -242,7 +224,7 @@
             <?php if (count($rekomendasi_push) > 0): ?>
             <div class="ai-push-grid">
                 <?php foreach ($rekomendasi_push as $item):
-                    $persen = $avg_terjual > 0 ? round(($item['total_terjual'] / $avg_terjual) * 100) : 0;
+                    $persen = $item['avg_terjual'] > 0 ? round(($item['total_terjual'] / $item['avg_terjual']) * 100) : 0;
                     $persen = min($persen, 100);
                 ?>
                 <div class="ai-push-item">
@@ -255,9 +237,9 @@
                         <div class="ai-push-bar-bg">
                             <div class="ai-push-bar-fill" style="width:<?= $persen ?>%"></div>
                         </div>
-                        <span class="ai-push-bar-label"><?= $item['total_terjual'] ?> unit terjual (<?= $persen ?>% dari rata-rata)</span>
+                        <span class="ai-push-bar-label"><?= e(displayStock($item['total_terjual'], $item['satuan'])) ?> terjual (<?= $persen ?>% dari rata-rata)</span>
                     </div>
-                    <div class="ai-push-stok">Stok tersedia: <strong><?= $item['stok'] ?></strong> unit</div>
+                    <div class="ai-push-stok">Stok tersedia: <strong><?= e(displayStock($item['stok'], $item['satuan'])) ?></strong></div>
                 </div>
                 <?php endforeach; ?>
             </div>
@@ -295,9 +277,9 @@
                 <tr>
                     <td class="fw-bold"><?= htmlspecialchars($row['nama']) ?></td>
                     <td><span class="mono" style="font-size:12px; color:var(--amber-600)"><?= e($row['kode']) ?></span></td>
-                    <td class="col-c"><span class="bdg bdg-red mono"><?= $row['stok'] ?> unit</span></td>
-                    <td class="col-c" style="color:var(--slate-400)"><?= $row['min_stok'] ?> unit</td>
-                    <td class="col-c"><span class="bdg bdg-amber">min. <?= $row['min_stok']*2 ?> unit</span></td>
+                    <td class="col-c"><span class="bdg bdg-red mono"><?= e(displayStock($row['stok'], $row['satuan'])) ?></span></td>
+                    <td class="col-c" style="color:var(--slate-400)"><?= e(displayStock($row['min_stok'], $row['satuan'])) ?></td>
+                    <td class="col-c"><span class="bdg bdg-amber"><?= e($kulakan_sku[$row['kode']]['suggestion']) ?></span></td>
                 </tr>
                 <?php endwhile; ?>
             </tbody>

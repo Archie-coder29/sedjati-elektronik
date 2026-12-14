@@ -396,6 +396,24 @@ body {
 .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
 
+.inbound-item { margin: 0 0 12px; padding: 12px; min-width: 0; border: 1px solid var(--slate-200); border-radius: 8px; }
+.inbound-item legend { padding: 0 4px; font-size: 12px; font-weight: 700; }
+.inbound-item > label { display: block; }
+.inbound-item [hidden] { display: none; }
+.scan-upload { display: flex; align-items: start; flex-wrap: wrap; gap: 12px; }
+.scan-upload input { max-width: 420px; }
+.scan-upload button { margin-top: 21px; }
+.scan-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.scan-fields label { min-width: 0; }
+.scan-line { border: 1px solid var(--slate-200); border-radius: 8px; margin-bottom: 12px; padding: 12px; min-width: 0; }
+.scan-line legend { padding: 0 5px; font-weight: 700; }
+.scan-line [hidden] { display: none; }
+.scan-source { margin-bottom: 10px; color: var(--slate-600); font-size: 13px; overflow-wrap: anywhere; }
+.scan-new-product { margin-bottom: 12px; }
+.scan-new-product summary { cursor: pointer; margin-bottom: 10px; }
+.scan-notes, .scan-confirm { display: block; }
+.scan-confirm { margin: 16px 0; }
+
 /* ---- TOMBOL ---- */
 .btn {
     display:         inline-flex;

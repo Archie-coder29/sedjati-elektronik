@@ -26,3 +26,20 @@ function cariBarang() {
     if (jml === 0) { pK.style.display='block'; wT.style.display='none'; }
     else           { pK.style.display='none';  wT.style.display='block'; }
 }
+const reorderDialog = document.getElementById('modalKulakan');
+const reorderForm = document.getElementById('form-kulakan');
+document.querySelectorAll('[data-reorder]').forEach(button => {
+    button.addEventListener('click', () => {
+        const { code, name, minimum, lead, unit } = button.dataset;
+        reorderForm.elements.kode.value = code;
+        reorderForm.elements.min_stok.value = minimum;
+        reorderForm.elements.hari_tunggu.value = lead;
+        document.getElementById('nama-kulakan').textContent = name;
+        document.getElementById('label-minimum').textContent = 'Stok Minimum (' + unit + ')';
+        reorderDialog.classList.add('show');
+        reorderForm.elements.min_stok.focus();
+    });
+});
+document.getElementById('tutup-kulakan').addEventListener('click', () => {
+    reorderDialog.classList.remove('show');
+});

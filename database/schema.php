@@ -2,7 +2,7 @@
 
 function ensureSchema(mysqli $db): void
 {
-    if (schemaReady($db)) {
+    if (schemaReady($db, 4)) {
         return;
     }
 
@@ -12,26 +12,86 @@ function ensureSchema(mysqli $db): void
     }
 
     try {
-        if (!schemaReady($db)) {
+        if (!schemaReady($db, 1)) {
             createTables($db);
             migrateLegacyData($db);
             $db->query('INSERT INTO sedjati_schema (version) VALUES (1)');
+        }
+        if (!schemaReady($db, 2)) {
+            migrateInventoryUnits($db);
+            $db->query('INSERT INTO sedjati_schema (version) VALUES (2)');
+        }
+        if (!schemaReady($db, 3)) {
+            migrateReceiptScanning($db);
+            $db->query('INSERT INTO sedjati_schema (version) VALUES (3)');
+        }
+        if (!schemaReady($db, 4)) {
+            $db->query("CREATE TABLE IF NOT EXISTS barang_alias_vendor (
+                alias_key CHAR(64) CHARACTER SET ascii PRIMARY KEY,
+                kode_barang VARCHAR(20) NOT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            $db->query('INSERT INTO sedjati_schema (version) VALUES (4)');
         }
     } finally {
         $db->query("SELECT RELEASE_LOCK('$lock')");
     }
 }
 
-function schemaReady(mysqli $db): bool
+function migrateReceiptScanning(mysqli $db): void
+{
+    $db->query("CREATE TABLE IF NOT EXISTS nota_scan (
+        hash_file CHAR(64) CHARACTER SET ascii PRIMARY KEY,
+        referensi_unik CHAR(64) CHARACTER SET ascii NULL UNIQUE,
+        no_nota VARCHAR(20) NOT NULL UNIQUE,
+        no_fisik VARCHAR(100) NOT NULL DEFAULT '',
+        catatan VARCHAR(255) NOT NULL DEFAULT '',
+        dicatat_oleh VARCHAR(50) NOT NULL,
+        waktu_input DATETIME NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    if ($db->query("SHOW COLUMNS FROM barang WHERE Field = 'hari_tunggu'")->num_rows === 0) {
+        $db->query('ALTER TABLE barang ADD COLUMN hari_tunggu SMALLINT UNSIGNED NULL');
+    }
+}
+
+function schemaReady(mysqli $db, int $version): bool
 {
     try {
-        return $db->query('SELECT version FROM sedjati_schema WHERE version = 1')->num_rows > 0;
+        return $db->query("SELECT version FROM sedjati_schema WHERE version = $version")->num_rows > 0;
     } catch (mysqli_sql_exception $error) {
         if ((int) $error->getCode() === 1146) {
             return false;
         }
         throw $error;
     }
+}
+
+function migrateInventoryUnits(mysqli $db): void
+{
+    $columns = [
+        'barang' => [
+            'satuan' => "VARCHAR(8) NOT NULL DEFAULT 'unit'",
+            'satuan_kemasan' => 'VARCHAR(8) DEFAULT NULL',
+            'isi_kemasan' => 'INT DEFAULT NULL',
+        ],
+        'penjualan' => [
+            'satuan' => "VARCHAR(8) NOT NULL DEFAULT 'unit'",
+            'satuan_nota' => 'VARCHAR(8) DEFAULT NULL',
+            'qty_nota' => 'DECIMAL(12,2) DEFAULT NULL',
+            'harga_jual' => 'INT DEFAULT NULL',
+        ],
+    ];
+    foreach ($columns as $table => $definitions) {
+        foreach ($definitions as $column => $definition) {
+            $exists = $db->query("SHOW COLUMNS FROM $table WHERE Field = '$column'");
+            if ($exists->num_rows === 0) {
+                $db->query("ALTER TABLE $table ADD COLUMN $column $definition");
+            }
+        }
+    }
+    $db->query("CREATE TABLE IF NOT EXISTS penerimaan_submit (
+        token CHAR(32) PRIMARY KEY,
+        no_nota VARCHAR(20) NOT NULL UNIQUE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 }
 
 function createTables(mysqli $db): void

@@ -50,10 +50,10 @@
                     <td><span class="bdg bdg-sky" style="font-size:11px"><?= htmlspecialchars($row['kategori']) ?></span></td>
                     <td class="col-c">
                         <span class="mono fw-bold <?= $habis ? 'text-muted' : ($kritis ? 'text-red' : '') ?>">
-                            <?= $row['stok'] ?>
+                            <?= e(displayStock($row['stok'], $row['satuan'])) ?>
                         </span>
                     </td>
-                    <td class="col-c" style="font-size:12px; color:var(--slate-400)">min. <?= $row['min_stok'] ?></td>
+                    <td class="col-c" style="font-size:12px; color:var(--slate-400)">min. <?= e(displayStock($row['min_stok'], $row['satuan'])) ?></td>
                     <td class="col-c">
                         <?php if (!$aktif):  ?>
                             <span class="bdg bdg-slate">Nonaktif</span>
@@ -65,8 +65,12 @@
                             <span class="bdg bdg-green">✔ Aman</span>
                         <?php endif; ?>
                     </td>
-                    <td class="col-r mono">Rp <?= number_format($row['harga'],0,',','.') ?></td>
+                    <td class="col-r mono">Rp <?= number_format($row['harga'],0,',','.') ?> / <?= e(sellingUnit($row['satuan'])) ?></td>
                     <td class="col-c">
+                        <button type="button" class="btn btn-ghost btn-sm" data-reorder
+                                data-code="<?= e($row['kode']) ?>" data-name="<?= e($row['nama']) ?>"
+                                data-minimum="<?= (int) $row['min_stok'] ?>" data-lead="<?= e($row['hari_tunggu']) ?>"
+                                data-unit="<?= e($row['satuan']) ?>">Atur Kulakan</button>
                         <form method="POST" data-confirm="<?= $aktif ? 'Nonaktifkan barang ini?' : '' ?>">
                             <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                             <input type="hidden" name="action" value="ubah_status_barang">
@@ -103,7 +107,7 @@
                     <input type="text" name="kode" class="form-input" placeholder="LMP-020" required>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Stok Awal (Unit)</label>
+                    <label class="form-label">Stok Awal</label>
                     <input type="number" name="stok" class="form-input" placeholder="0" min="0" required>
                 </div>
             </div>
@@ -129,7 +133,31 @@
                 </div>
             </div>
             <div class="form-group">
-                <label class="form-label">Harga Jual (Rp)</label>
+                <label class="form-label" for="satuan-barang">Satuan Stok</label>
+                <select name="satuan" id="satuan-barang" class="form-select">
+                    <?php foreach (inventoryUnits() as $satuan): ?>
+                    <option value="<?= e($satuan) ?>"><?= e($satuan) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <small>Gunakan cm untuk kabel potong. Isi stok awal, batas minimum, dan isi kemasan dalam cm. Harga jual dicatat per meter.</small>
+            </div>
+            <div class="form-grid-2">
+                <div class="form-group">
+                    <label class="form-label" for="kemasan-barang">Kemasan Beli (opsional)</label>
+                    <select name="satuan_kemasan" id="kemasan-barang" class="form-select">
+                        <option value="">Tanpa kemasan</option>
+                        <?php foreach (packageUnits() as $satuan): ?>
+                        <option value="<?= e($satuan) ?>"><?= e($satuan) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="isi-kemasan">Isi per Kemasan</label>
+                    <input type="number" name="isi_kemasan" id="isi-kemasan" class="form-input" min="1" max="2147483647">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Harga Jual per Satuan (Rp)</label>
                 <input type="number" name="harga" class="form-input" placeholder="0" min="0" required>
             </div>
             <div style="display:flex; gap:10px; margin-top:4px;">
@@ -138,6 +166,31 @@
                 </button>
                 <button type="button" onclick="document.getElementById('modalTambah').classList.remove('show')" class="btn btn-ghost">Batal</button>
             </div>
+        </form>
+    </div>
+</div>
+
+<div id="modalKulakan" class="modal-overlay">
+    <div class="modal-box">
+        <div class="modal-header">
+            <div class="modal-title">Atur Kulakan</div>
+            <button type="button" id="tutup-kulakan" class="toast-close" aria-label="Tutup">✕</button>
+        </div>
+        <form method="POST" id="form-kulakan">
+            <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
+            <input type="hidden" name="action" value="ubah_kulakan">
+            <input type="hidden" name="kode">
+            <p id="nama-kulakan" class="form-group"></p>
+            <label class="scan-notes form-group">
+                <span id="label-minimum" class="form-label">Stok Minimum</span>
+                <input type="number" name="min_stok" class="form-input" min="1" max="2147483647" required>
+            </label>
+            <label class="scan-notes form-group">
+                <span class="form-label">Waktu Tunggu Vendor (Hari)</span>
+                <input type="number" name="hari_tunggu" class="form-input" min="0" max="365">
+                <small>Kosongkan jika waktu tunggu belum diketahui.</small>
+            </label>
+            <button class="btn btn-amber" type="submit">Simpan Pengaturan</button>
         </form>
     </div>
 </div>

@@ -8,7 +8,7 @@
     $bln_labels = []; $bln_data = [];
     while ($rb = $q_bln->fetch_assoc()) { $bln_labels[] = $rb['label']; $bln_data[] = (int)$rb['omset']; }
 
-    $q_grp = $koneksi->query("SELECT nama_barang, kode_barang, SUM(qty) as jml, SUM(total) as duit FROM penjualan WHERE tipe_transaksi='keluar' GROUP BY kode_barang, nama_barang ORDER BY duit DESC");
+    $q_grp = $koneksi->query("SELECT nama_barang, kode_barang, satuan, SUM(qty) as jml, SUM(total) as duit FROM penjualan WHERE tipe_transaksi='keluar' GROUP BY kode_barang, nama_barang, satuan ORDER BY duit DESC");
 ?>
 
 <div class="kpi-grid" style="grid-template-columns:repeat(2,1fr)">
@@ -55,7 +55,7 @@
                 <tr>
                     <td class="fw-bold"><?= htmlspecialchars($row['nama_barang']?:$row['kode_barang']) ?></td>
                     <td><span class="mono" style="font-size:12px; color:var(--amber-600)"><?= e($row['kode_barang']) ?></span></td>
-                    <td class="col-c"><span class="bdg bdg-amber"><?= $row['jml'] ?> unit</span></td>
+                    <td class="col-c"><span class="bdg bdg-amber"><?= e(displayStock($row['jml'], $row['satuan'])) ?></span></td>
                     <td class="col-r mono text-green fw-bold">Rp <?= number_format($row['duit'],0,',','.') ?></td>
                 </tr>
                 <?php endwhile; else: ?>
