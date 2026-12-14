@@ -26,8 +26,9 @@ function startSalePaperReceipt(mysqli $db): void
 function startReceiptDraft(mysqli $db, string $type, bool $scan): void
 {
     if ($scan) {
-        if (geminiKey() === '') {
-            throw new DomainException('Pembacaan nota belum aktif. Gunakan Isi Manual untuk mencatat nota ini.');
+        $issue = receiptScanIssue();
+        if ($issue !== null) {
+            throw new DomainException($issue);
         }
         $upload = $_FILES['nota_fisik'] ?? [];
         if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {

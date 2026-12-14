@@ -4,7 +4,8 @@ $incoming = $view === 'scan_masuk';
 $type = $incoming ? 'masuk' : 'keluar';
 $suffix = $incoming ? 'masuk' : 'jual';
 $draft = $_SESSION['receipt_draft'][$type] ?? null;
-$ready = geminiKey() !== '' && function_exists('curl_init');
+$scanIssue = receiptScanIssue();
+$ready = $scanIssue === null;
 ?>
 
 <div class="receipt-workspace">
@@ -61,7 +62,7 @@ $ready = geminiKey() !== '' && function_exists('curl_init');
         <p id="scan-upload-status" class="card-sub scan-upload-status" role="status"></p>
         <button class="btn btn-ghost btn-sm" type="button" id="scan-native-open" hidden>Kamera Perangkat</button>
         <?php if (!$ready): ?>
-            <p class="receipt-notice">Pembacaan nota belum tersedia. Kamu bisa isi nota secara manual.</p>
+            <p class="receipt-notice"><?= e($scanIssue) ?> Kamu tetap bisa mengunggah foto untuk pratinjau atau isi nota secara manual.</p>
         <?php endif; ?>
         <div class="receipt-actions">
             <button class="btn btn-ghost" type="submit" form="scan-manual">Isi Manual</button>

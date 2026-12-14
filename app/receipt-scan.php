@@ -1,16 +1,47 @@
 <?php
 
-function geminiKey(): string
+function geminiConfig(): array
 {
+    static $config = null;
+    if ($config !== null) {
+        return $config;
+    }
+
     $environmentKey = trim((string) getenv('GEMINI_API_KEY'));
     if ($environmentKey !== '') {
-        return $environmentKey;
+        return $config = ['key' => $environmentKey, 'issue' => null];
     }
 
     $configPath = __DIR__ . '/gemini.local.php';
-    $config = is_file($configPath) ? require $configPath : [];
-    $configKey = $config['GEMINI_API_KEY'] ?? null;
-    return is_string($configKey) ? trim($configKey) : '';
+    if (!is_file($configPath)) {
+        return $config = ['key' => '', 'issue' => 'File konfigurasi app/gemini.local.php belum ditemukan di hosting.'];
+    }
+
+    // Read the documented return value as data without running the hosting file.
+    $source = @file_get_contents($configPath, false, null, 0, 4097);
+    if (!is_string($source) || strlen($source) > 4096) {
+        return $config = ['key' => '', 'issue' => 'File konfigurasi pembacaan nota tidak bisa dibaca.'];
+    }
+    $setting = <<<'REGEX'
+~\A(?:\xEF\xBB\xBF)?\s*<\?php\b.*?(?:\s|;)return\s*\[\s*(['"])GEMINI_API_KEY\1\s*=>\s*(['"])([^'"\s]+)\2\s*,?\s*\]\s*;\s*(?:\?>\s*)?\z~s
+REGEX;
+    if (!preg_match($setting, $source, $match) || $match[3] === 'TEMPEL_API_KEY_DI_SINI' || $match[3] === 'TEMPEL_KEY_ASLI_DI_SINI') {
+        return $config = ['key' => '', 'issue' => 'Periksa app/gemini.local.php. Isi nilai key asli dengan nama GEMINI_API_KEY.'];
+    }
+
+    return $config = ['key' => $match[3], 'issue' => null];
+}
+
+function receiptScanIssue(): ?string
+{
+    $config = geminiConfig();
+    if ($config['issue'] !== null) {
+        return $config['issue'];
+    }
+    if (!function_exists('curl_init') || !class_exists('finfo')) {
+        return 'Pembacaan nota membutuhkan cURL dan Fileinfo pada PHP di hosting.';
+    }
+    return null;
 }
 
 function scanUpload(array $upload): array
@@ -84,10 +115,11 @@ function geminiReceiptRequest(array $upload, string $type): array
 
 function readGeminiReceipt(array $upload, string $type): array
 {
-    $key = geminiKey();
-    if ($key === '' || !function_exists('curl_init')) {
-        throw new DomainException('Pembacaan nota belum aktif. Gunakan Isi Manual untuk mencatat nota ini.');
+    $issue = receiptScanIssue();
+    if ($issue !== null) {
+        throw new DomainException($issue);
     }
+    $key = geminiConfig()['key'];
     $model = trim((string) getenv('GEMINI_MODEL')) ?: 'gemini-4-hydrogen';
     if (!preg_match('/\A[a-z0-9][a-z0-9.-]{1,80}\z/', $model)) {
         throw new DomainException('Pengaturan pembacaan nota belum sesuai. Hubungi pengelola toko.');
@@ -105,12 +137,20 @@ function readGeminiReceipt(array $upload, string $type): array
     ]);
     $body = curl_exec($request);
     $status = (int) curl_getinfo($request, CURLINFO_RESPONSE_CODE);
+    $curlError = curl_errno($request);
     curl_close($request);
-    if ($status === 401 || $status === 403) {
+    $problem = is_string($body) && $status === 400 ? json_decode($body, true) : [];
+    if ($status === 401 || $status === 403 || ($problem['error']['details'][0]['reason'] ?? '') === 'API_KEY_INVALID') {
         throw new DomainException('Layanan pembacaan nota menolak konfigurasi akun. Hubungi pengelola toko.');
+    }
+    if ($status === 404) {
+        throw new DomainException('Model pembacaan nota tidak tersedia untuk konfigurasi hosting saat ini.');
     }
     if ($status === 429) {
         throw new DomainException('Kuota pembacaan nota sedang habis. Coba lagi nanti atau isi nota secara manual.');
+    }
+    if ($curlError !== 0) {
+        throw new DomainException('Hosting belum berhasil menghubungi layanan pembacaan nota. Coba lagi atau isi nota secara manual.');
     }
     if ($status !== 200 || !is_string($body)) {
         throw new DomainException('Nota belum bisa dibaca. Coba lagi atau isi nota secara manual.');
