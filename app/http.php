@@ -22,6 +22,12 @@ function e(?string $value): string
     return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function assetUrl(string $path): string
+{
+    $modifiedAt = function_exists('filemtime') ? @filemtime(__DIR__ . '/../' . $path) : false;
+    return $path . '?v=' . ($modifiedAt ?: '20261215-1');
+}
+
 function abortRequest(int $status, string $message): void
 {
     http_response_code($status);

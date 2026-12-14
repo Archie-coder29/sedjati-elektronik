@@ -209,5 +209,5 @@ $ready = $scanIssue === null;
 </section>
 <?php endif; ?>
 </div>
-<script defer src="assets/js/receipt-scan.js?v=<?= (int) filemtime(__DIR__ . '/../assets/js/receipt-scan.js') ?>"></script>
-<script defer src="assets/js/receipt-camera.js?v=<?= (int) filemtime(__DIR__ . '/../assets/js/receipt-camera.js') ?>"></script>
+<script defer src="<?= e(assetUrl('assets/js/receipt-scan.js')) ?>"></script>
+<script defer src="<?= e(assetUrl('assets/js/receipt-camera.js')) ?>"></script>

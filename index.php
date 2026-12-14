@@ -4,9 +4,11 @@ define('SEDJATI_ENTRY', true);
 
 require __DIR__ . '/app/bootstrap.php';
 
+$startupStage = 'AKUN';
 $user = authenticatedUser($koneksi);
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method === 'POST') {
+    $startupStage = 'TRANSAKSI';
     dispatchPost($koneksi, $user);
 }
 if (!in_array($method, ['GET', 'HEAD'], true)) {
@@ -35,6 +37,7 @@ if ($user) {
     [$page, $title] = $pages[$view];
 }
 
+$startupStage = 'PENGATURAN';
 $settings = storeSettings($koneksi);
 $nama_toko = $settings['nama_toko'];
 $alamat_toko = $settings['alamat_toko'];
@@ -44,6 +47,7 @@ $toko_buka = storeIsOpen($jam_buka, $jam_tutup);
 $toast = $_SESSION['toast'] ?? '';
 unset($_SESSION['toast']);
 
+$startupStage = 'TAMPILAN';
 require __DIR__ . '/partials/head.php';
 require __DIR__ . '/partials/toast.php';
 
@@ -54,6 +58,7 @@ if (!$user) {
     echo '<div class="main-wrap">';
     require __DIR__ . '/partials/topbar.php';
     echo '<main class="page-content">';
+    $startupStage = $view === 'scan_masuk' || $view === 'scan_jual' ? 'SCAN' : 'HALAMAN';
     require __DIR__ . '/' . $page;
     echo '</main></div>';
 }
