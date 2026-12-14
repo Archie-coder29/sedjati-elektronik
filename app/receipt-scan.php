@@ -86,11 +86,11 @@ function readGeminiReceipt(array $upload, string $type): array
 {
     $key = geminiKey();
     if ($key === '' || !function_exists('curl_init')) {
-        throw new DomainException('Scan membutuhkan GEMINI_API_KEY dan ekstensi cURL pada server PHP.');
+        throw new DomainException('Pembacaan nota belum aktif. Gunakan Isi Manual untuk mencatat nota ini.');
     }
     $model = trim((string) getenv('GEMINI_MODEL')) ?: 'gemini-4-hydrogen';
     if (!preg_match('/\A[a-z0-9][a-z0-9.-]{1,80}\z/', $model)) {
-        throw new DomainException('Nama model Gemini pada server tidak valid.');
+        throw new DomainException('Pengaturan pembacaan nota belum sesuai. Hubungi pengelola toko.');
     }
     $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . $model . ':generateContent';
     $request = curl_init($url);
@@ -107,13 +107,13 @@ function readGeminiReceipt(array $upload, string $type): array
     $status = (int) curl_getinfo($request, CURLINFO_RESPONSE_CODE);
     curl_close($request);
     if ($status === 401 || $status === 403) {
-        throw new DomainException('Gemini menolak kredensial server. Periksa API key dan izin Gemini API.');
+        throw new DomainException('Layanan pembacaan nota menolak konfigurasi akun. Hubungi pengelola toko.');
     }
     if ($status === 429) {
-        throw new DomainException('Kuota Gemini sedang habis. Coba lagi nanti atau catat nota secara manual.');
+        throw new DomainException('Kuota pembacaan nota sedang habis. Coba lagi nanti atau isi nota secara manual.');
     }
     if ($status !== 200 || !is_string($body)) {
-        throw new DomainException('Gemini belum dapat membaca nota. Coba lagi atau catat nota secara manual.');
+        throw new DomainException('Nota belum bisa dibaca. Coba lagi atau isi nota secara manual.');
     }
     return parseGeminiReceipt($body);
 }

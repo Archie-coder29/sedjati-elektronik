@@ -8,7 +8,7 @@
                 <div class="card-title">Nota Penjualan Baru</div>
                 <div class="card-sub">Tambah beberapa item sekaligus dalam satu nota</div>
             </div>
-            <a class="btn btn-ghost btn-sm" href="?view=scan_jual">Scan Nota</a>
+            <a class="btn btn-ghost btn-sm" href="?view=scan_jual">Unggah atau Scan Nota</a>
         </div>
 
         <!-- Input tambah item ke keranjang -->

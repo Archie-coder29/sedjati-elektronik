@@ -10,10 +10,15 @@
     const cameraPanel = document.getElementById('scan-camera-panel');
     const video = document.getElementById('scan-camera-video');
     const preview = document.getElementById('scan-photo-preview');
+    const selection = document.getElementById('scan-selection');
+    const fileName = document.getElementById('scan-file-name');
+    const fileSize = document.getElementById('scan-file-size');
+    const removeFile = document.getElementById('scan-remove-file');
     const status = document.getElementById('scan-upload-status');
     const submit = document.getElementById('scan-upload-submit');
     const geminiReady = !submit.disabled;
     const supportedImages = ['image/jpeg', 'image/png', 'image/webp'];
+    const fileTypes = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf' };
     const maxBytes = 5 * 1024 * 1024;
     let cameraStream = null;
     let cameraRequest = 0;
@@ -32,6 +37,7 @@
     }
 
     function clearPreview() {
+        selection.hidden = true;
         preview.hidden = true;
         preview.removeAttribute('src');
         if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -53,7 +59,12 @@
             status.textContent = '';
             return;
         }
-        if (!supportedImages.includes(file.type) && file.type !== 'application/pdf') {
+        selection.hidden = false;
+        fileName.textContent = takenWithCamera ? 'Foto nota' : file.name;
+        fileSize.textContent = Math.ceil(file.size / 1024).toLocaleString('id-ID') + ' KB';
+        const extension = file.name.split('.').pop().toLowerCase();
+        const type = !file.type || file.type === 'application/octet-stream' ? fileTypes[extension] : file.type;
+        if (!supportedImages.includes(type) && type !== 'application/pdf') {
             status.textContent = 'Gunakan foto JPG, PNG, WebP, atau PDF. Untuk foto HEIC, pilih format JPG di kamera.';
             return;
         }
@@ -61,12 +72,12 @@
             status.textContent = 'Ukuran file harus antara 1 byte dan 5 MB.';
             return;
         }
-        if (supportedImages.includes(file.type)) {
+        if (supportedImages.includes(type)) {
             previewUrl = URL.createObjectURL(file);
             preview.src = previewUrl;
             preview.hidden = false;
         }
-        status.textContent = takenWithCamera ? 'Periksa ketajaman foto sebelum membaca nota.' : file.name + ' siap diperiksa.';
+        status.textContent = '';
         submit.disabled = !geminiReady;
     }
 
@@ -146,6 +157,7 @@
     }
 
     openCamera.hidden = false;
+    showSelection(nativeCamera.files.length ? nativeCamera : filePicker);
     openCamera.addEventListener('click', startCamera);
     openNative.addEventListener('click', () => nativeCamera.click());
     closeCamera.addEventListener('click', () => {
@@ -156,6 +168,12 @@
     takePhoto.addEventListener('click', capturePhoto);
     filePicker.addEventListener('change', () => showSelection(filePicker));
     nativeCamera.addEventListener('change', () => showSelection(nativeCamera, true));
+    removeFile.addEventListener('click', () => {
+        nativeCamera.value = '';
+        filePicker.value = '';
+        showSelection(filePicker);
+        filePicker.focus();
+    });
     form.addEventListener('submit', () => {
         stopCamera();
         submit.disabled = true;

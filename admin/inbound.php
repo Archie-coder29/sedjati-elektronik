@@ -8,7 +8,7 @@
                 <div class="card-title">Nota Barang Masuk</div>
                 <div class="card-sub">Catat berdasarkan nota fisik dari supplier</div>
             </div>
-            <a class="btn btn-ghost btn-sm" href="?view=scan_masuk">Scan Nota</a>
+            <a class="btn btn-ghost btn-sm" href="?view=scan_masuk">Unggah atau Scan Nota</a>
         </div>
         <form method="POST" id="form-barang-masuk">
             <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
