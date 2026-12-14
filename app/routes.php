@@ -1,5 +1,10 @@
 <?php
 
+if (!defined('SEDJATI_ENTRY')) {
+    http_response_code(404);
+    exit;
+}
+
 function rolePages(): array
 {
     return [

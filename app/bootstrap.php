@@ -24,10 +24,22 @@ set_exception_handler(function (Throwable $error) use (&$startupStage): void {
     $detail = match (true) {
         $error instanceof mysqli_sql_exception => (string) $error->getCode(),
         $error instanceof ParseError => 'SINTAKS',
+        $error instanceof TypeError => 'TIPE',
         in_array($error->getCode(), [9001, 9002], true) => (string) $error->getCode(),
         default => 'PHP',
     };
+    $source = match (basename($error->getFile())) {
+        'index.php' => 'INDEX',
+        'auth.php' => 'AUTH',
+        'routes.php' => 'ROUTE',
+        'http.php' => 'HTTP',
+        'head.php' => 'HEAD',
+        default => '',
+    };
     $reference = 'SJT-' . $startupStage . '-' . $detail;
+    if ($source !== '') {
+        $reference .= '-' . $source . '-' . $error->getLine();
+    }
     error_log($reference . ' ' . get_class($error) . ' ' . basename($error->getFile()) . ':' . $error->getLine());
     abortRequest(500, 'Sistem sedang mengalami gangguan. Kode pemeriksaan ' . $reference . '.');
 });
