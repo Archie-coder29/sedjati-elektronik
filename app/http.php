@@ -36,9 +36,12 @@ function abortRequest(int $status, string $message): void
     exit;
 }
 
-function redirectTo(string $view = '', int $status = 303): void
+function redirectTo(string $view = '', int $status = 303, string $fragment = ''): void
 {
     $location = $view === '' ? 'index.php' : 'index.php?view=' . rawurlencode($view);
+    if ($fragment !== '') {
+        $location .= '#' . rawurlencode($fragment);
+    }
     header('Location: ' . $location, true, $status);
     exit;
 }

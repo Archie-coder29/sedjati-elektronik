@@ -49,5 +49,5 @@ function saveReceiptReaderSettings(): void
         throw new DomainException('Model pembacaan nota belum tersedia untuk konfigurasi akun ini.');
     }
     installGeminiKey($key);
-    flash('success', 'Kunci pembacaan nota tersimpan. Coba Baca Nota dari menu scan.');
+    flash('success', 'Kunci pembacaan nota tersimpan. Foto atau unggah nota dari menu scan untuk mengisi rincian otomatis.');
 }

@@ -16,7 +16,7 @@ $ready = $scanIssue === null;
     <?php else: ?>
         <header class="receipt-heading">
             <h1 id="receipt-upload-heading">Lampirkan nota</h1>
-            <p>Gunakan foto yang memperlihatkan seluruh nota dengan jelas.</p>
+            <p>Foto atau unggah seluruh nota dengan jelas. Rincian yang terbaca akan langsung mengisi formulir.</p>
         </header>
     <?php endif; ?>
     <form method="POST" enctype="multipart/form-data" id="scan-upload">
@@ -48,7 +48,7 @@ $ready = $scanIssue === null;
                 <div id="scan-note-frame" class="scan-note-frame" aria-hidden="true"></div>
             </div>
             <div class="scan-camera-actions">
-                <button class="btn btn-amber" type="button" id="scan-camera-take" disabled>Ambil Foto</button>
+                <button class="btn btn-amber" type="button" id="scan-camera-take" disabled><?= $ready ? 'Ambil &amp; Scan' : 'Ambil Foto' ?></button>
                 <button class="btn btn-ghost" type="button" id="scan-camera-close">Tutup Kamera</button>
             </div>
         </div>
@@ -68,7 +68,7 @@ $ready = $scanIssue === null;
             <p class="receipt-notice"><?= e($scanIssue) ?> Pemilik toko bisa mengaktifkan pembacaan lewat Pengaturan Toko.</p>
         <?php endif; ?>
         <div class="receipt-actions">
-            <button class="btn btn-ghost" type="submit" form="scan-manual">Isi Manual</button>
+            <button class="btn btn-ghost" type="submit" form="scan-manual" id="scan-manual-submit">Isi Manual</button>
             <button class="btn btn-slate" type="submit" id="scan-upload-submit" <?= $ready ? '' : 'disabled' ?>>
                 <?= $draft ? 'Baca Ulang Nota' : 'Baca Nota' ?>
             </button>
@@ -116,13 +116,17 @@ $ready = $scanIssue === null;
         ?>
         <fieldset class="scan-line">
             <legend>Barang</legend>
-            <?php if (!empty($row['name']) || !empty($row['source_code']) || !empty($row['source_unit'])): ?>
-                <div class="scan-source"><?= e(implode(' · ', array_filter([$row['source_code'] ?? '', $row['name'] ?? '', $row['source_unit'] ?? '']))) ?></div>
+            <?php if (!empty($row['source_code']) || !empty($row['source_unit'])): ?>
+                <div class="scan-source"><?= e(implode(' · ', array_filter([$row['source_code'] ?? '', $row['source_unit'] ?? '']))) ?></div>
             <?php endif; ?>
-            <input type="hidden" name="<?= $field('name') ?>" value="<?= $value('name') ?>">
             <input type="hidden" name="<?= $field('source_code') ?>" value="<?= $value('source_code') ?>">
             <input type="hidden" name="<?= $field('source_unit') ?>" value="<?= $value('source_unit') ?>">
             <div class="scan-fields">
+                <?php if (!empty($row['name'])): ?>
+                    <label><span class="form-label">Nama pada Nota</span>
+                        <input class="form-input" name="<?= $field('name') ?>" value="<?= $value('name') ?>" readonly>
+                    </label>
+                <?php endif; ?>
                 <label><span class="form-label">SKU Katalog</span>
                     <input class="form-input" list="scan-products" name="<?= $field('code') ?>" maxlength="20" value="<?= $value('code') ?>" <?= $incoming ? '' : 'required' ?>>
                 </label>
@@ -179,7 +183,7 @@ $ready = $scanIssue === null;
         <?php
     };
 ?>
-<section class="card receipt-panel">
+<section class="card receipt-panel" id="rincian-nota">
     <div class="card-header">
         <div>
             <div class="card-title"><?= $draft['scanned'] ? 'Periksa Rincian Nota' : 'Isi Rincian Nota' ?></div>
@@ -191,9 +195,11 @@ $ready = $scanIssue === null;
         <input type="hidden" name="action" value="simpan_scan_<?= e($suffix) ?>">
         <input type="hidden" name="draft_token" value="<?= e($draft['token']) ?>">
         <div class="scan-fields">
+            <label><span class="form-label">ID Transaksi</span>
+                <input class="form-input" value="Otomatis saat disimpan" readonly>
+            </label>
             <label><span class="form-label">Nomor Nota Fisik</span>
                 <input class="form-input" name="number" maxlength="100" value="<?= e($draft['number']) ?>" placeholder="Opsional">
-                <small>Nomor urut <?= $incoming ? 'STK' : 'POS' ?> dibuat saat nota disimpan.</small>
             </label>
             <label><span class="form-label">Tanggal Nota</span><input class="form-input" type="date" name="date" max="<?= date('Y-m-d') ?>" value="<?= e($draft['date']) ?>" required></label>
             <?php if ($incoming): ?>

@@ -17,13 +17,17 @@
     const removeFile = document.getElementById('scan-remove-file');
     const status = document.getElementById('scan-upload-status');
     const submit = document.getElementById('scan-upload-submit');
+    const manualSubmit = document.getElementById('scan-manual-submit');
+    const methods = form.querySelector('.receipt-methods');
     const geminiReady = !submit.disabled;
+    const autoScan = typeof form.requestSubmit === 'function';
     const supportedImages = ['image/jpeg', 'image/png', 'image/webp'];
     const fileTypes = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf' };
     const maxBytes = 5 * 1024 * 1024;
     let cameraStream = null;
     let cameraRequest = 0;
     let previewUrl = '';
+    let reading = false;
 
     function stopCamera() {
         cameraRequest += 1;
@@ -80,6 +84,12 @@
         }
         status.textContent = '';
         submit.disabled = !geminiReady;
+    }
+
+    function scanSelection(input, takenWithCamera = false) {
+        if (reading) return;
+        showSelection(input, takenWithCamera);
+        if (autoScan && !submit.disabled) form.requestSubmit(submit);
     }
 
     async function startCamera() {
@@ -157,8 +167,8 @@
                 const transfer = new DataTransfer();
                 transfer.items.add(new File([blob], 'nota-kamera.jpg', { type: 'image/jpeg' }));
                 filePicker.files = transfer.files;
-                showSelection(filePicker, true);
-                openCamera.focus();
+                scanSelection(filePicker, true);
+                if (!reading) openCamera.focus();
             } catch {
                 stopCamera();
                 openNative.hidden = false;
@@ -168,6 +178,7 @@
     }
 
     openCamera.hidden = false;
+    submit.hidden = autoScan;
     showSelection(nativeCamera.files.length ? nativeCamera : filePicker);
     openCamera.addEventListener('click', startCamera);
     openNative.addEventListener('click', () => nativeCamera.click());
@@ -177,18 +188,27 @@
         openCamera.focus();
     });
     takePhoto.addEventListener('click', capturePhoto);
-    filePicker.addEventListener('change', () => showSelection(filePicker));
-    nativeCamera.addEventListener('change', () => showSelection(nativeCamera, true));
+    filePicker.addEventListener('change', () => scanSelection(filePicker));
+    nativeCamera.addEventListener('change', () => scanSelection(nativeCamera, true));
     removeFile.addEventListener('click', () => {
         nativeCamera.value = '';
         filePicker.value = '';
         showSelection(filePicker);
         filePicker.focus();
     });
-    form.addEventListener('submit', () => {
+    form.addEventListener('submit', event => {
+        if (reading || submit.disabled) {
+            event.preventDefault();
+            return;
+        }
+        reading = true;
         stopCamera();
+        methods.inert = true;
+        openNative.disabled = true;
+        removeFile.disabled = true;
+        manualSubmit.disabled = true;
         submit.disabled = true;
-        status.textContent = 'Sedang membaca nota…';
+        status.textContent = 'Sedang membaca isi nota dan mengisi kolom…';
     });
     window.addEventListener('pagehide', () => {
         stopCamera();
@@ -201,6 +221,13 @@
         }
     });
     window.addEventListener('pageshow', event => {
-        if (event.persisted) showSelection(nativeCamera.files.length ? nativeCamera : filePicker);
+        if (!event.persisted) return;
+        reading = false;
+        methods.inert = false;
+        openNative.disabled = false;
+        removeFile.disabled = false;
+        manualSubmit.disabled = false;
+        showSelection(nativeCamera.files.length ? nativeCamera : filePicker);
+        submit.hidden = autoScan && submit.disabled;
     });
 }

@@ -70,6 +70,9 @@ function dispatchPost(mysqli $db, ?array $user): void
     require __DIR__ . '/../' . $file;
     try {
         $handler($db, $user);
+        if ($action === 'baca_nota_masuk' || $action === 'baca_nota_jual') {
+            redirectTo($view, fragment: 'rincian-nota');
+        }
     } catch (DomainException $error) {
         flash('error', $error->getMessage());
     }

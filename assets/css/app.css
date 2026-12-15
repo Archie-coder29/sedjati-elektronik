@@ -404,6 +404,7 @@ body {
 .receipt-workspace { width: min(100%, 940px); margin-inline: auto; }
 .receipt-workspace [hidden] { display: none; }
 .receipt-panel { padding: clamp(16px, 3vw, 28px); }
+#rincian-nota { scroll-margin-top: 88px; }
 .receipt-heading { margin-bottom: 20px; }
 .receipt-heading h1 { font-size: clamp(20px, 2.4vw, 25px); line-height: 1.25; color: var(--slate-900); }
 .receipt-heading p { margin-top: 6px; color: var(--slate-600); }
