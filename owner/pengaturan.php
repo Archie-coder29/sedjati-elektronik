@@ -45,3 +45,27 @@
         </button>
     </form>
 </div>
+
+<?php $scanIssue = receiptScanIssue(); ?>
+<div class="card" style="max-width:560px;">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Pembacaan Nota</div>
+            <div class="card-sub"><?= e($scanIssue ?? 'Kunci pembacaan nota tersimpan.') ?></div>
+        </div>
+    </div>
+    <?php if (trim((string) getenv('GEMINI_API_KEY')) !== ''): ?>
+        <p>Kunci dikelola dari konfigurasi server.</p>
+    <?php else: ?>
+        <form method="POST">
+            <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
+            <input type="hidden" name="action" value="simpan_pembaca_nota">
+            <div class="form-group">
+                <label class="form-label" for="gemini-key">API Key Gemini</label>
+                <input type="password" name="gemini_key" id="gemini-key" class="form-input"
+                       maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+            </div>
+            <button type="submit" class="btn btn-slate">Periksa dan Simpan Kunci</button>
+        </form>
+    <?php endif; ?>
+</div>

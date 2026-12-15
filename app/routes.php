@@ -55,6 +55,7 @@ function dispatchPost(mysqli $db, ?array $user): void
         'simpan_scan_masuk' => ['admin', 'scan_masuk', 'admin/tindakan-scan.php', 'saveInboundScan'],
         'simpan_scan_jual' => ['admin', 'scan_jual', 'admin/tindakan-scan.php', 'saveSaleScan'],
         'simpan_setting' => ['owner', 'pengaturan', 'owner/simpan-pengaturan.php', 'saveStoreSettings'],
+        'simpan_pembaca_nota' => ['owner', 'pengaturan', 'owner/simpan-pengaturan.php', 'saveReceiptReaderSettings'],
     ];
     if (!isset($actions[$action])) {
         abortRequest(400, 'Aksi tidak dikenali.');

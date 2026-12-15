@@ -9,6 +9,7 @@
     const filePicker = document.getElementById('scan-file');
     const cameraPanel = document.getElementById('scan-camera-panel');
     const video = document.getElementById('scan-camera-video');
+    const noteFrame = document.getElementById('scan-note-frame');
     const preview = document.getElementById('scan-photo-preview');
     const selection = document.getElementById('scan-selection');
     const fileName = document.getElementById('scan-file-name');
@@ -109,7 +110,7 @@
             await video.play();
             if (request !== cameraRequest) return;
             takePhoto.disabled = false;
-            status.textContent = 'Pastikan semua sisi nota terlihat dan tulisannya tajam.';
+            status.textContent = 'Masukkan keempat sudut nota ke dalam kotak.';
         } catch (error) {
             if (request !== cameraRequest) return;
             stopCamera();
@@ -124,16 +125,26 @@
     function capturePhoto() {
         if (!cameraStream || !video.videoWidth || !video.videoHeight) return;
         const request = cameraRequest;
-        const scale = Math.min(1, 2400 / Math.max(video.videoWidth, video.videoHeight));
+        const videoBounds = video.getBoundingClientRect();
+        const frameBounds = noteFrame.getBoundingClientRect();
+        const displayScale = Math.max(videoBounds.width / video.videoWidth, videoBounds.height / video.videoHeight);
+        const videoLeft = videoBounds.left + (videoBounds.width - video.videoWidth * displayScale) / 2;
+        const videoTop = videoBounds.top + (videoBounds.height - video.videoHeight * displayScale) / 2;
+        const left = Math.max(0, Math.floor((frameBounds.left - videoLeft) / displayScale));
+        const top = Math.max(0, Math.floor((frameBounds.top - videoTop) / displayScale));
+        const width = Math.min(video.videoWidth - left, Math.ceil(frameBounds.width / displayScale));
+        const height = Math.min(video.videoHeight - top, Math.ceil(frameBounds.height / displayScale));
+        if (width <= 0 || height <= 0) return;
+        const scale = Math.min(1, 2400 / Math.max(width, height));
         const canvas = document.createElement('canvas');
-        canvas.width = Math.round(video.videoWidth * scale);
-        canvas.height = Math.round(video.videoHeight * scale);
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
         const context = canvas.getContext('2d');
         if (!context) {
             status.textContent = 'Foto belum berhasil diambil. Gunakan pilihan unggah foto.';
             return;
         }
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        context.drawImage(video, left, top, width, height, 0, 0, canvas.width, canvas.height);
         takePhoto.disabled = true;
         canvas.toBlob(blob => {
             if (request !== cameraRequest) return;

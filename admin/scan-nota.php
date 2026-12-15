@@ -43,7 +43,10 @@ $ready = $scanIssue === null;
             <input type="file" id="scan-native-camera" name="nota_kamera" accept="image/*" capture="environment" hidden>
         </div>
         <div class="scan-camera" id="scan-camera-panel" hidden>
-            <video id="scan-camera-video" autoplay playsinline muted aria-label="Pratinjau kamera nota"></video>
+            <div class="scan-camera-feed">
+                <video id="scan-camera-video" autoplay playsinline muted aria-label="Pratinjau kamera nota"></video>
+                <div id="scan-note-frame" class="scan-note-frame" aria-hidden="true"></div>
+            </div>
             <div class="scan-camera-actions">
                 <button class="btn btn-amber" type="button" id="scan-camera-take" disabled>Ambil Foto</button>
                 <button class="btn btn-ghost" type="button" id="scan-camera-close">Tutup Kamera</button>
@@ -62,7 +65,7 @@ $ready = $scanIssue === null;
         <p id="scan-upload-status" class="card-sub scan-upload-status" role="status"></p>
         <button class="btn btn-ghost btn-sm" type="button" id="scan-native-open" hidden>Kamera Perangkat</button>
         <?php if (!$ready): ?>
-            <p class="receipt-notice"><?= e($scanIssue) ?> Kamu tetap bisa mengunggah foto untuk pratinjau atau isi nota secara manual.</p>
+            <p class="receipt-notice"><?= e($scanIssue) ?> Pemilik toko bisa mengaktifkan pembacaan lewat Pengaturan Toko.</p>
         <?php endif; ?>
         <div class="receipt-actions">
             <button class="btn btn-ghost" type="submit" form="scan-manual">Isi Manual</button>
@@ -83,6 +86,7 @@ $ready = $scanIssue === null;
     $codes = [];
     $names = [];
     $choices = $stockItems->fetch_all(MYSQLI_ASSOC);
+    $productsByCode = array_column($choices, null, 'kode');
     foreach ($choices as $choice) {
         $codes[scanLookupKey($choice['kode'])] = $choice['kode'];
         $key = scanLookupKey($choice['nama']);
@@ -97,6 +101,12 @@ $ready = $scanIssue === null;
             $aliasMatch = $aliases[$index] ?? '';
             $candidates = array_unique(array_filter([$codeMatch, $nameMatch, $aliasMatch]));
             $row['code'] = count($candidates) === 1 ? reset($candidates) : '';
+            if ($row['code'] !== '' && empty($row['unit']) && empty($row['source_unit'])) {
+                $product = $productsByCode[$row['code']];
+                if ($product['satuan'] !== 'cm' && !$product['satuan_kemasan']) {
+                    $row['unit'] = $product['satuan'];
+                }
+            }
         }
         unset($row);
     }
@@ -181,13 +191,19 @@ $ready = $scanIssue === null;
         <input type="hidden" name="action" value="simpan_scan_<?= e($suffix) ?>">
         <input type="hidden" name="draft_token" value="<?= e($draft['token']) ?>">
         <div class="scan-fields">
-            <label><span class="form-label">Nomor Nota Fisik</span><input class="form-input" name="number" maxlength="100" value="<?= e($draft['number']) ?>"></label>
+            <label><span class="form-label">Nomor Nota Fisik</span>
+                <input class="form-input" name="number" maxlength="100" value="<?= e($draft['number']) ?>" placeholder="Opsional">
+                <small>Nomor urut <?= $incoming ? 'STK' : 'POS' ?> dibuat saat nota disimpan.</small>
+            </label>
             <label><span class="form-label">Tanggal Nota</span><input class="form-input" type="date" name="date" max="<?= date('Y-m-d') ?>" value="<?= e($draft['date']) ?>" required></label>
             <?php if ($incoming): ?>
                 <label><span class="form-label">Vendor</span><input class="form-input" name="vendor" maxlength="150" value="<?= e($draft['vendor']) ?>" required></label>
             <?php endif; ?>
             <label><span class="form-label">Total Nota (Rp)</span>
                 <input class="form-input" name="total" maxlength="18" inputmode="numeric" pattern="[0-9]+" value="<?= e($draft['total']) ?>" required>
+                <?php if (!empty($draft['total_from_items']) && !isset($draft['review'])): ?>
+                    <small>Total dijumlahkan dari nilai akhir tiap baris. Cocokkan dengan nota.</small>
+                <?php endif; ?>
             </label>
         </div>
         <label class="form-group scan-notes">

@@ -29,3 +29,25 @@ function saveStoreSettings(mysqli $db): void
     }
     flash('success', 'Pengaturan toko berhasil disimpan!');
 }
+
+function saveReceiptReaderSettings(): void
+{
+    if (trim((string) getenv('GEMINI_API_KEY')) !== '') {
+        throw new DomainException('Kunci pembacaan nota dikelola dari konfigurasi server.');
+    }
+    if (!function_exists('curl_init') || !class_exists('finfo')) {
+        throw new DomainException('Pembacaan nota membutuhkan cURL dan Fileinfo pada PHP di hosting.');
+    }
+    $key = postText('gemini_key');
+    if (!preg_match('~\A[A-Za-z0-9_.=+/-]{16,256}\z~', $key)) {
+        throw new DomainException('Masukkan API key lengkap dari Google AI Studio.');
+    }
+
+    $model = json_decode(geminiRequest($key), true);
+    $methods = $model['supportedGenerationMethods'] ?? null;
+    if (!is_array($methods) || !in_array('generateContent', $methods, true)) {
+        throw new DomainException('Model pembacaan nota belum tersedia untuk konfigurasi akun ini.');
+    }
+    installGeminiKey($key);
+    flash('success', 'Kunci pembacaan nota tersimpan. Coba Baca Nota dari menu scan.');
+}
