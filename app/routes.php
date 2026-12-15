@@ -67,14 +67,20 @@ function dispatchPost(mysqli $db, ?array $user): void
     }
 
     checkCsrf();
+    $scan = $action === 'baca_nota_masuk' || $action === 'baca_nota_jual';
+    $scanJson = $scan && ($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json';
     require __DIR__ . '/../' . $file;
     try {
         $handler($db, $user);
-        if ($action === 'baca_nota_masuk' || $action === 'baca_nota_jual') {
-            redirectTo($view, fragment: 'rincian-nota');
-        }
     } catch (DomainException $error) {
+        if ($scanJson) {
+            sendJsonResponse(['message' => $error->getMessage()], 422);
+        }
         flash('error', $error->getMessage());
+        redirectTo($view);
     }
-    redirectTo($view);
+    if ($scanJson) {
+        sendJsonResponse(['ok' => true]);
+    }
+    redirectTo($view, fragment: $scan ? 'rincian-nota' : '');
 }

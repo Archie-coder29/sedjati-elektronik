@@ -161,6 +161,12 @@ function geminiRequest(string $key, ?array $payload = null): string
     if ($status === 429) {
         throw new DomainException('Kuota pembacaan nota sedang habis. Coba lagi nanti atau isi nota secara manual.');
     }
+    if ($curlError === CURLE_OPERATION_TIMEDOUT || $status === 504) {
+        throw new DomainException('Layanan pembacaan nota belum selesai dalam batas waktu. Coba scan lagi.');
+    }
+    if ($status === 502 || $status === 503) {
+        throw new DomainException('Layanan pembacaan nota sedang sibuk. Coba scan lagi sebentar lagi.');
+    }
     if ($curlError !== 0) {
         throw new DomainException('Hosting belum berhasil menghubungi layanan pembacaan nota. Coba lagi atau isi nota secara manual.');
     }

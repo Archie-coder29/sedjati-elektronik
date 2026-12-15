@@ -18,9 +18,13 @@
     const status = document.getElementById('scan-upload-status');
     const submit = document.getElementById('scan-upload-submit');
     const manualSubmit = document.getElementById('scan-manual-submit');
+    const draftSubmit = document.querySelector('#rincian-nota button[type="submit"]');
     const methods = form.querySelector('.receipt-methods');
     const geminiReady = !submit.disabled;
-    const autoScan = typeof form.requestSubmit === 'function';
+    const uploadUrl = form.getAttribute('action');
+    const canReadInPlace = form.hasAttribute('data-scan-in-place')
+        && typeof fetch === 'function' && typeof AbortController === 'function';
+    const autoScan = canReadInPlace && typeof form.requestSubmit === 'function';
     const supportedImages = ['image/jpeg', 'image/png', 'image/webp'];
     const fileTypes = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf' };
     const maxBytes = 5 * 1024 * 1024;
@@ -90,6 +94,56 @@
         if (reading) return;
         showSelection(input, takenWithCamera);
         if (autoScan && !submit.disabled) form.requestSubmit(submit);
+    }
+
+    function setReading(active) {
+        reading = active;
+        methods.inert = active;
+        openNative.disabled = active;
+        removeFile.disabled = active;
+        if (manualSubmit) manualSubmit.disabled = active;
+        if (draftSubmit) draftSubmit.disabled = active;
+        submit.disabled = active;
+    }
+
+    async function readSelection(data) {
+        stopCamera();
+        setReading(true);
+        status.textContent = 'Sedang membaca isi nota dan mengisi kolom…';
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 55000);
+        try {
+            const response = await fetch(uploadUrl, {
+                method: 'POST',
+                headers: { Accept: 'application/json' },
+                body: data,
+                signal: controller.signal,
+            });
+            const json = response.headers.get('Content-Type')?.includes('application/json') ? await response.json() : null;
+            if (response.ok && json?.ok === true) {
+                const resultUrl = new URL(uploadUrl, window.location.href);
+                resultUrl.searchParams.set('hasil', Date.now().toString());
+                resultUrl.hash = 'rincian-nota';
+                window.location.assign(resultUrl);
+                return;
+            }
+            if (response.status === 401 || response.status === 403) {
+                status.textContent = 'Sesi atau izin scan perlu diperbarui. Muat ulang halaman dan masuk lagi jika diminta.';
+            } else if (response.status === 413) {
+                status.textContent = 'Hosting menolak ukuran file ini. Pilih foto yang lebih kecil.';
+            } else {
+                status.textContent = json?.message || 'Hosting belum menyelesaikan pembacaan. Coba scan lagi.';
+            }
+        } catch (error) {
+            status.textContent = error.name === 'AbortError'
+                ? 'Waktu pembacaan habis. Coba scan lagi.'
+                : 'Koneksi terputus saat membaca nota. Coba scan lagi.';
+        } finally {
+            window.clearTimeout(timeout);
+        }
+        setReading(false);
+        submit.textContent = 'Coba Scan Lagi';
+        submit.hidden = false;
     }
 
     async function startCamera() {
@@ -201,32 +255,23 @@
             event.preventDefault();
             return;
         }
-        reading = true;
-        stopCamera();
-        methods.inert = true;
-        openNative.disabled = true;
-        removeFile.disabled = true;
-        manualSubmit.disabled = true;
-        submit.disabled = true;
-        status.textContent = 'Sedang membaca isi nota dan mengisi kolom…';
+        if (!canReadInPlace) return;
+        event.preventDefault();
+        readSelection(new FormData(form));
     });
     window.addEventListener('pagehide', () => {
         stopCamera();
         clearPreview();
     });
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden && !cameraPanel.hidden) {
+        if (document.hidden && !takePhoto.disabled) {
             stopCamera();
             status.textContent = 'Kamera ditutup saat halaman ditinggalkan.';
         }
     });
     window.addEventListener('pageshow', event => {
         if (!event.persisted) return;
-        reading = false;
-        methods.inert = false;
-        openNative.disabled = false;
-        removeFile.disabled = false;
-        manualSubmit.disabled = false;
+        setReading(false);
         showSelection(nativeCamera.files.length ? nativeCamera : filePicker);
         submit.hidden = autoScan && submit.disabled;
     });

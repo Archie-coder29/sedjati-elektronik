@@ -36,6 +36,14 @@ function abortRequest(int $status, string $message): void
     exit;
 }
 
+function sendJsonResponse(array $body, int $status = 200): void
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($body, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
 function redirectTo(string $view = '', int $status = 303, string $fragment = ''): void
 {
     $location = $view === '' ? 'index.php' : 'index.php?view=' . rawurlencode($view);

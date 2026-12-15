@@ -19,7 +19,7 @@ $ready = $scanIssue === null;
             <p>Foto atau unggah seluruh nota dengan jelas. Rincian yang terbaca akan langsung mengisi formulir.</p>
         </header>
     <?php endif; ?>
-    <form method="POST" enctype="multipart/form-data" id="scan-upload">
+    <form method="POST" action="index.php?view=<?= e($view) ?>" enctype="multipart/form-data" id="scan-upload" data-scan-in-place>
         <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
         <input type="hidden" name="action" value="baca_nota_<?= e($suffix) ?>">
         <div class="receipt-methods">
@@ -52,6 +52,7 @@ $ready = $scanIssue === null;
                 <button class="btn btn-ghost" type="button" id="scan-camera-close">Tutup Kamera</button>
             </div>
         </div>
+        <p id="scan-upload-status" class="card-sub scan-upload-status" role="status"></p>
         <figure id="scan-selection" class="receipt-selection" hidden>
             <img id="scan-photo-preview" class="scan-photo-preview" alt="Pratinjau foto nota" hidden>
             <figcaption class="receipt-file-details">
@@ -62,7 +63,6 @@ $ready = $scanIssue === null;
                 <button class="btn btn-ghost btn-sm" type="button" id="scan-remove-file">Hapus</button>
             </figcaption>
         </figure>
-        <p id="scan-upload-status" class="card-sub scan-upload-status" role="status"></p>
         <button class="btn btn-ghost btn-sm" type="button" id="scan-native-open" hidden>Kamera Perangkat</button>
         <?php if (!$ready): ?>
             <p class="receipt-notice"><?= e($scanIssue) ?> Pemilik toko bisa mengaktifkan pembacaan lewat Pengaturan Toko.</p>
