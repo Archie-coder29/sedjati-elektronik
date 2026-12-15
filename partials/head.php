@@ -12,8 +12,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
     <!-- Chart.js -->
     <link rel="stylesheet" href="<?= e(assetUrl('assets/css/app.css')) ?>">
-    <?php if ($user && $user['role'] === 'owner' && in_array($view, ['dashboard', 'laporan'], true)): ?>
+    <?php if ($showWorkspace && $user['role'] === 'owner' && in_array($view, ['dashboard', 'laporan'], true)): ?>
         <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <?php endif; ?>
 </head>
-<body<?= ($user['role'] ?? '') === 'admin' ? ' class="admin-shell"' : '' ?>>
+<body<?= $showWorkspace ? ' class="app-shell"' : '' ?>>

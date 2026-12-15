@@ -63,13 +63,13 @@ function legacyDefaultPassword(string $password): bool
     ], true);
 }
 
-function attemptLogin(mysqli $db): void
+function attemptLogin(mysqli $db): bool
 {
     $username = postText('username');
     $password = $_POST['password'] ?? '';
     if (!is_string($password) || strlen($password) > 4096 || $username === '' || !lengthAtMost($username, 50)) {
         flash('error', 'Username atau password salah.');
-        return;
+        return false;
     }
 
     // Simpan pembatasan per alamat klien di database supaya berlaku untuk sesi baru.
@@ -105,7 +105,7 @@ function attemptLogin(mysqli $db): void
 
     if (!$user || !recognizedRole($user['role']) || !$valid) {
         flash('error', 'Username atau password salah.');
-        return;
+        return false;
     }
 
     if (!$isHash || password_needs_rehash($stored, PASSWORD_DEFAULT)) {
@@ -115,7 +115,7 @@ function attemptLogin(mysqli $db): void
         $update->execute();
         if ($update->affected_rows !== 1) {
             flash('error', 'Data akun berubah. Silakan masuk kembali.');
-            return;
+            return false;
         }
         $stored = $hash;
     }
@@ -126,6 +126,7 @@ function attemptLogin(mysqli $db): void
         'password_version' => hash('sha256', $stored),
         'last_seen' => $now,
     ];
+    return true;
 }
 
 function endAuthSession(): void

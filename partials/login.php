@@ -6,7 +6,7 @@
             <div class="login-title"><?= htmlspecialchars($nama_toko) ?></div>
             <div class="login-sub">Sistem Kasir &amp; Manajemen Inventaris</div>
         </div>
-        <form method="POST">
+        <form method="POST" action="index.php?view=login">
             <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
             <input type="hidden" name="action" value="login">
             <div class="form-group">

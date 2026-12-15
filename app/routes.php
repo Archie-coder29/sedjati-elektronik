@@ -31,10 +31,7 @@ function dispatchPost(mysqli $db, ?array $user): void
     $action = postText('action');
     if ($action === 'login') {
         checkCsrf();
-        if (!$user) {
-            attemptLogin($db);
-        }
-        redirectTo();
+        redirectTo(attemptLogin($db) ? 'dashboard' : 'login');
     }
     if (!$user) {
         abortRequest(401, 'Silakan masuk terlebih dahulu.');

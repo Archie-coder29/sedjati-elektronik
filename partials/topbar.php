@@ -1,22 +1,9 @@
 <?php if (!defined('SEDJATI_ENTRY')) { http_response_code(404); exit; } ?>
 <div class="topbar">
         <div class="topbar-kiri">
-            <div class="topbar-judul">
-                <?php
-                $titles = [
-                    'dashboard' => $is_admin ? 'Catat Penjualan' : 'Pantau Toko',
-                    'inbound'   => 'Catat Barang Masuk',
-                    'scan_masuk' => 'Scan Nota Vendor',
-                    'scan_jual' => 'Scan Nota Penjualan',
-                    'stok'      => 'Stok & Katalog Barang',
-                    'laporan'   => 'Laporan Keuangan',
-                    'history'   => 'Riwayat Transaksi',
-                    'cetak'     => 'Pusat Cetak Laporan',
-                    'pengaturan'=> 'Pengaturan Toko',
-                ];
-                echo $titles[$view] ?? 'Dashboard';
-                ?>
-            </div>
+            <button type="button" class="btn btn-ghost btn-sm store-menu-toggle" id="store-menu-toggle"
+                    aria-controls="store-sidebar" aria-expanded="false" hidden>Menu</button>
+            <div class="topbar-judul"><?= e($title) ?></div>
             <?php if ($toko_buka): ?>
                 <span class="badge-status badge-open">
                     <span class="pulsing-dot dot-green"></span>

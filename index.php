@@ -21,20 +21,23 @@ if (isset($_GET['logout']) || isset($_GET['aktifkan']) || isset($_GET['nonaktif'
 }
 
 $routes = rolePages();
-$view = queryText('view', 'dashboard');
-if ($user) {
+$view = queryText('view', 'login') ?: 'login';
+$showWorkspace = $user !== null && $view !== 'login';
+$page = null;
+$pageNotice = '';
+if ($showWorkspace) {
     $pages = $routes[$user['role']];
-    $view = $view === 'kasir' ? 'dashboard' : $view;
-    if (queryText('view') === 'kasir' && $user['role'] !== 'admin') {
-        abortRequest(403, 'Halaman ini hanya untuk admin.');
+    if ($view === 'kasir' && $user['role'] === 'admin') {
+        $view = 'dashboard';
     }
-    if (!isset($pages[$view])) {
-        if (isset($routes['admin'][$view]) || isset($routes['owner'][$view])) {
-            abortRequest(403, 'Role ini tidak memiliki akses ke halaman tersebut.');
-        }
-        abortRequest(404, 'Halaman tidak ditemukan.');
+    if (isset($pages[$view])) {
+        [$page, $title] = $pages[$view];
+    } else {
+        $restricted = $view === 'kasir' || isset($routes['admin'][$view]) || isset($routes['owner'][$view]);
+        http_response_code($restricted ? 403 : 404);
+        $title = 'Menu Tidak Tersedia';
+        $pageNotice = $restricted ? 'Akun ini tidak memiliki akses ke menu tersebut.' : 'Halaman tidak ditemukan.';
     }
-    [$page, $title] = $pages[$view];
 }
 
 $startupStage = 'PENGATURAN';
@@ -51,15 +54,25 @@ $startupStage = 'TAMPILAN';
 require __DIR__ . '/partials/head.php';
 require __DIR__ . '/partials/toast.php';
 
-if (!$user) {
+if (!$showWorkspace) {
     require __DIR__ . '/partials/login.php';
 } else {
     require __DIR__ . '/partials/sidebar.php';
-    echo '<div class="main-wrap">';
+    echo '<div class="main-wrap" id="store-main">';
     require __DIR__ . '/partials/topbar.php';
     echo '<main class="page-content">';
     $startupStage = $view === 'scan_masuk' || $view === 'scan_jual' ? 'SCAN' : 'HALAMAN';
-    require __DIR__ . '/' . $page;
+    if ($page !== null) {
+        require __DIR__ . '/' . $page;
+    } else {
+        ?>
+        <section class="card">
+            <h1 class="card-title"><?= e($title) ?></h1>
+            <p class="form-group"><?= e($pageNotice) ?></p>
+            <a href="?view=dashboard" class="btn btn-slate">Kembali ke Halaman Utama</a>
+        </section>
+        <?php
+    }
     echo '</main></div>';
 }
 require __DIR__ . '/partials/footer.php';

@@ -1,5 +1,5 @@
 <?php if (!defined('SEDJATI_ENTRY')) { http_response_code(404); exit; } ?>
-<aside class="sidebar">
+<aside class="sidebar" id="store-sidebar">
     <div class="sidebar-logo">
         <div class="sidebar-logo-inner">
             <div class="sidebar-logo-icon">⚡</div>
@@ -8,11 +8,12 @@
                 <div class="sidebar-sub"><?= $user['role'] === 'admin' ? 'Terminal Kasir' : 'Panel Pemilik' ?></div>
             </div>
         </div>
+        <button type="button" class="store-menu-close" id="store-menu-close" aria-label="Tutup menu" hidden>×</button>
     </div>
-    <nav class="sidebar-nav">
+    <nav class="sidebar-nav" aria-label="Menu utama">
         <div class="sidebar-label"><?= $user['role'] === 'admin' ? 'Menu Kasir' : 'Menu Pemilik' ?></div>
         <?php foreach ($pages as $key => [, $label, $icon]): ?>
-            <a href="?view=<?= e($key) ?>" class="sidebar-item<?= $key === $view ? ' aktif' : '' ?>">
+            <a href="?view=<?= e($key) ?>" class="sidebar-item<?= $key === $view ? ' aktif' : '' ?>"<?= $key === $view ? ' aria-current="page"' : '' ?>>
                 <span class="material-symbols-outlined nav-ikon"><?= e($icon) ?></span> <?= e($label) ?>
             </a>
         <?php endforeach; ?>
@@ -31,3 +32,4 @@
         </form>
     </div>
 </aside>
+<button type="button" class="store-menu-backdrop" id="store-menu-backdrop" aria-hidden="true" tabindex="-1" hidden></button>

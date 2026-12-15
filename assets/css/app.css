@@ -142,6 +142,7 @@ body {
     margin-bottom: 8px;
 }
 .sidebar-user strong { color: #fff; display: block; font-size: 13px; margin-bottom: 2px; }
+.btn.store-menu-toggle, .store-menu-close, .store-menu-backdrop { display: none; }
 
 /* ---- MAIN CONTENT ---- */
 .main-wrap {
@@ -635,22 +636,45 @@ body {
 .print-only { display: none; }
 
 @media screen and (max-width: 760px) {
-    .admin-shell .sidebar { position: relative; width: 100%; height: auto; }
-    .admin-shell .sidebar-logo { padding: 10px 88px 10px 12px; }
-    .admin-shell .sidebar-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; flex: none; padding: 6px 8px; }
-    .admin-shell .sidebar-label, .admin-shell .sidebar-user { display: none; }
-    .admin-shell .sidebar-item { min-height: 38px; margin: 0; padding: 6px; gap: 5px; font-size: 11.5px; line-height: 1.25; }
-    .admin-shell .nav-ikon { font-size: 16px; width: 16px; flex-basis: 16px; }
-    .admin-shell .sidebar-footer { position: absolute; top: 8px; right: 8px; padding: 0; border: 0; }
-    .admin-shell .sidebar-footer .btn { padding: 8px; }
-    .admin-shell .sidebar-footer .material-symbols-outlined { width: 20px; flex: 0 0 20px; overflow: hidden; }
-    .admin-shell .main-wrap { margin-left: 0; }
-    .admin-shell .topbar { position: static; padding: 0 12px; }
-    .admin-shell .badge-status { font-size: 10px; white-space: nowrap; }
-    .admin-shell .topbar-kanan { display: none; }
-    .admin-shell .page-content { padding: 12px; }
-    .admin-shell .col-2 { grid-template-columns: minmax(0, 1fr); }
-    .admin-shell .card-header { gap: 8px; flex-wrap: wrap; }
+    .app-shell .main-wrap { margin-left: 0; }
+    .app-shell .topbar { height: auto; min-height: 54px; padding: 8px 12px; }
+    .app-shell .topbar-kiri { flex-wrap: wrap; gap: 8px; }
+    .app-shell .badge-status { font-size: 10px; white-space: nowrap; }
+    .app-shell .topbar-kanan { display: none; }
+    .app-shell .page-content { padding: 12px; }
+    .app-shell .col-2, .app-shell .col-2-eq { grid-template-columns: minmax(0, 1fr); }
+    .app-shell .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .app-shell .card-header { gap: 8px; flex-wrap: wrap; }
+
+    .app-shell:not(.mobile-menu-ready) .sidebar { position: relative; width: 100%; height: auto; }
+    .mobile-menu-ready .sidebar { width: min(256px, 85vw); height: 100dvh; transform: translateX(-100%); visibility: hidden; }
+    .mobile-menu-ready .sidebar-logo { position: relative; padding-right: 44px; }
+    .mobile-menu-ready .store-menu-toggle:not([hidden]) { display: inline-flex; }
+    .mobile-menu-ready .store-menu-close:not([hidden]) {
+        display: grid;
+        place-items: center;
+        position: absolute;
+        right: 8px;
+        top: 14px;
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--slate-800);
+        color: #fff;
+        font-size: 23px;
+        cursor: pointer;
+    }
+    .store-menu-open { overflow: hidden; }
+    .store-menu-open .sidebar { transform: none; visibility: visible; }
+    .store-menu-open .store-menu-backdrop:not([hidden]) {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 90;
+        border: 0;
+        background: rgba(15, 23, 42, .5);
+    }
 }
 
 @media screen and (max-width: 540px) {
@@ -659,7 +683,7 @@ body {
 }
 
 @media print {
-    .sidebar, .topbar, .toast-wrap, .modal-overlay,
+    .sidebar, .topbar, .store-menu-backdrop, .toast-wrap, .modal-overlay,
     .btn, .filter-bar, .date-filter-bar, .filter-tabs,
     .no-print { display: none !important; }
 
