@@ -99,6 +99,13 @@ function geminiReceiptRequest(array $upload, string $type): array
         . 'Gunakan null untuk nilai yang hilang atau meragukan, jangan menebak. Jangan konversi kemasan, harga, dan satuan. '
         . 'Isi notes dengan catatan penting yang terbaca, seperti diskon atau pajak yang belum masuk ke nilai baris. '
         . 'Jika file bukan satu nota yang bisa dibaca, kembalikan items kosong.';
+    if ($type === 'keluar') {
+        $instructions .= ' Untuk nota penjualan dengan kolom BANYAKNYA, NAMA BARANG, HARGA, dan JUMLAH, '
+            . 'salin BANYAKNYA ke quantity, NAMA BARANG ke name, HARGA ke price, dan JUMLAH ke subtotal. '
+            . 'Salin Jumlah Rp. di bawah tabel ke total. Abaikan baris kosong dan tembusan samar dari lembar lain. '
+            . 'Pertahankan ukuran, kapasitas, dan model yang tertulis sebagai bagian nama barang. '
+            . 'Jika satuan ditulis bersama BANYAKNYA, pisahkan ke unit. Baca tanggal angka lokal dengan urutan hari, bulan, tahun.';
+    }
     return [
         'contents' => [[
             'parts' => [
