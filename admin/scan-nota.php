@@ -188,6 +188,9 @@ $ready = $scanIssue === null;
         <div>
             <div class="card-title"><?= $draft['scanned'] ? 'Periksa Rincian Nota' : 'Isi Rincian Nota' ?></div>
             <div class="card-sub">Cocokkan barang, jumlah, harga, dan total dengan nota fisik.</div>
+            <?php if (!empty($draft['needs_review'])): ?>
+                <p class="receipt-notice"><strong>Perlu dicek.</strong> Lihat catatan pembacaan di bawah.</p>
+            <?php endif; ?>
         </div>
     </div>
     <form method="POST">
