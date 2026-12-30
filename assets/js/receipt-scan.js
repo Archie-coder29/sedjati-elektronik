@@ -119,6 +119,10 @@
             stock.hidden = !product;
             stock.textContent = product ? 'Sisa stok: ' + product.stock : '';
         }
+        const match = line.querySelector('[data-receipt-ai-match]');
+        if (match) match.hidden = control.value !== match.dataset.receiptAiMatch;
+        const suggestion = line.querySelector('[data-receipt-suggestion]');
+        if (suggestion) suggestion.hidden = Boolean(control.value || newCode);
         if (!product || !productChanged) return;
 
         const name = line.querySelector('[data-receipt-name]');
@@ -188,6 +192,14 @@
     });
 
     lines.addEventListener('click', event => {
+        const suggestion = event.target.closest('[data-use-receipt-suggestion]');
+        if (suggestion) {
+            const product = suggestion.closest('.scan-line').querySelector('[data-receipt-product]');
+            product.value = suggestion.dataset.useReceiptSuggestion;
+            product.dispatchEvent(new Event('change', { bubbles: true }));
+            product.focus();
+            return;
+        }
         const remove = event.target.closest('[data-remove-receipt-line]');
         if (remove && lines.children.length > 1) {
             remove.closest('.scan-line').remove();

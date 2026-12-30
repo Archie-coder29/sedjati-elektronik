@@ -38,7 +38,7 @@ function startReceiptDraft(mysqli $db, string $type, bool $scan): void
         if (scannedReceiptAlreadySaved($db, $upload['hash'])) {
             throw new DomainException('File nota ini sudah tercatat.');
         }
-        $receipt = readGeminiReceipt($upload, $type);
+        $receipt = readGeminiReceipt($db, $upload, $type);
         $receipt['hash'] = $upload['hash'];
         $receipt['token'] = bin2hex(random_bytes(16));
         $receipt['scanned'] = true;

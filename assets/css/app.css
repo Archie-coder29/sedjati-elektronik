@@ -503,6 +503,7 @@ body {
 .receipt-item-name small, .scan-source { color: var(--slate-600); font-size: 11px; overflow-wrap: anywhere; }
 .receipt-item-name small { display: block; margin-top: 4px; }
 .scan-source, .scan-new-product, .receipt-line-notice { margin: 0 10px 9px 42px; }
+.receipt-ai-suggestion { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .receipt-line-notice { color: var(--slate-700); font-size: 12px; font-weight: 600; }
 .receipt-line-review { box-shadow: inset 3px 0 var(--amber-500); }
 .scan-new-product { font-size: 12px; color: var(--slate-600); }

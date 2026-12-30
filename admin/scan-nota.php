@@ -102,6 +102,20 @@ $moneyPattern = '[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+';
             $candidates = array_unique(array_filter([$codeMatch, $nameMatch, $aliasMatch]));
             $confirmedName = $nameMatch !== '' || $aliasMatch !== '' || empty($row['name']);
             $row['code'] = count($candidates) === 1 && $confirmedName ? reset($candidates) : '';
+            $catalogCode = $codes[scanLookupKey($row['catalog_code'] ?? '')] ?? '';
+            if ($row['code'] !== '' || $catalogCode === '' || count($candidates) > 1) {
+                continue;
+            }
+            $strength = receiptCatalogSimilarity($row['name'] ?? '', $productsByCode[$catalogCode]['nama'], $choices);
+            if ($strength === '') {
+                continue;
+            }
+            if ($strength === 'clear' && !empty($row['catalog_clear']) && ($codeMatch === '' || $codeMatch === $catalogCode)) {
+                $row['code'] = $catalogCode;
+                $row['matched_by_ai'] = true;
+            } else {
+                $row['suggested_code'] = $catalogCode;
+            }
         }
         unset($row);
     }
@@ -186,6 +200,15 @@ $moneyPattern = '[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+';
             </div>
             <?php if (!empty($row['source_code']) || !empty($row['source_unit'])): ?>
                 <div class="scan-source">Pada nota: <?= e(implode(' · ', array_filter([$row['source_code'] ?? '', $row['source_unit'] ?? '']))) ?></div>
+            <?php endif; ?>
+            <?php if (!empty($row['matched_by_ai'])): ?>
+                <p class="scan-source" data-receipt-ai-match="<?= e($selected) ?>">Barang katalog dipilih oleh AI.</p>
+            <?php elseif (!empty($row['suggested_code'])):
+                $suggested = $productsByCode[$row['suggested_code']]; ?>
+                <div class="scan-source receipt-ai-suggestion" data-receipt-suggestion>
+                    <span>Saran AI: <?= e($suggested['nama'] . ' · ' . $suggested['kode']) ?></span>
+                    <button class="btn btn-ghost btn-sm" type="button" data-use-receipt-suggestion="<?= e($suggested['kode']) ?>">Pakai Saran</button>
+                </div>
             <?php endif; ?>
             <p class="receipt-line-notice" id="<?= e($noticeId) ?>" data-receipt-line-notice hidden></p>
             <?php if ($incoming): ?>
