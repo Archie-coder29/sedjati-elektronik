@@ -62,7 +62,7 @@
             otherInput.value = '';
         }
         filePicker.required = !nativeCamera.files.length;
-        openLabel.textContent = takenWithCamera ? 'Foto Ulang' : 'Buka Kamera';
+        openLabel.textContent = takenWithCamera ? 'Foto Ulang' : 'Foto Nota';
         submit.disabled = true;
         if (!file) {
             status.textContent = '';

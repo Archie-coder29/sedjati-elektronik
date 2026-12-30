@@ -65,6 +65,20 @@ function scanUpload(array $upload): array
     return ['mime' => $mime, 'bytes' => $bytes, 'hash' => hash('sha256', $bytes)];
 }
 
+function blankReceiptDraft(): array
+{
+    return [
+        'number' => '', 'date' => date('Y-m-d'), 'vendor' => '', 'total' => '', 'notes' => '',
+        'items' => [[]], 'hash' => bin2hex(random_bytes(32)),
+        'token' => bin2hex(random_bytes(16)), 'scanned' => false,
+    ];
+}
+
+function receiptPayments(): array
+{
+    return ['tunai' => 'Tunai', 'transfer' => 'Transfer', 'qris' => 'QRIS'];
+}
+
 function receiptOutputSchema(): array
 {
     $text = ['type' => ['string', 'null']];

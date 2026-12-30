@@ -40,21 +40,21 @@ function startReceiptDraft(mysqli $db, string $type, bool $scan): void
         }
         $receipt = readGeminiReceipt($upload, $type);
         $receipt['hash'] = $upload['hash'];
+        $receipt['token'] = bin2hex(random_bytes(16));
+        $receipt['scanned'] = true;
     } else {
-        $receipt = [
-            'number' => '', 'date' => date('Y-m-d'), 'vendor' => '', 'total' => '', 'notes' => '',
-            'items' => [[]], 'hash' => bin2hex(random_bytes(32)),
-        ];
+        $receipt = blankReceiptDraft();
     }
-    $receipt['token'] = bin2hex(random_bytes(16));
-    $receipt['scanned'] = $scan;
     $_SESSION['receipt_draft'][$type] = $receipt;
 }
 
 function receiptMoney(string $value, int $maximum = PHP_INT_MAX): int
 {
+    if (preg_match('/\A[0-9]{1,3}(?:\.[0-9]{3})+\z/', $value)) {
+        $value = str_replace('.', '', $value);
+    }
     if (!preg_match('/\A[0-9]{1,18}\z/', $value) || (int) $value > $maximum) {
-        throw new DomainException('Isi nominal rupiah dengan angka bulat tanpa pemisah ribuan.');
+        throw new DomainException('Isi nominal rupiah dengan angka bulat yang valid.');
     }
     return (int) $value;
 }
@@ -93,11 +93,15 @@ function saveReceiptDraft(mysqli $db, array $user, string $type): void
     $draft['date'] = receiptInput($_POST, 'date', 10);
     $draft['vendor'] = receiptInput($_POST, 'vendor', 150);
     $draft['notes'] = receiptInput($_POST, 'notes', 255);
-    $draft['total'] = receiptInput($_POST, 'total', 18);
+    $draft['total'] = receiptInput($_POST, 'total', 23);
+    if ($type === 'keluar') {
+        $draft['buyer'] = receiptInput($_POST, 'buyer', 150);
+        $draft['payment'] = receiptInput($_POST, 'payment', 16);
+    }
     $draft['review'] = [];
     $limits = [
         'code' => 20, 'name' => 150, 'source_code' => 100, 'qty' => 20,
-        'unit' => 8, 'source_unit' => 24, 'price' => 18, 'subtotal' => 18,
+        'unit' => 8, 'source_unit' => 24, 'price' => 18, 'subtotal' => 23,
         'new_code' => 20, 'new_name' => 150, 'new_category' => 60, 'new_unit' => 8,
         'new_price' => 10, 'new_minimum' => 10, 'new_package' => 8, 'new_package_count' => 10,
     ];
@@ -120,6 +124,9 @@ function saveReceiptDraft(mysqli $db, array $user, string $type): void
     if ($type === 'masuk' && $draft['vendor'] === '') {
         throw new DomainException('Isi nama vendor pada nota masuk.');
     }
+    if ($type === 'keluar' && $draft['payment'] !== '' && !isset(receiptPayments()[$draft['payment']])) {
+        throw new DomainException('Pilih metode pembayaran yang tersedia.');
+    }
     if (postText('confirm') !== '1') {
         throw new DomainException('Pastikan rincian sudah sesuai dengan nota fisik sebelum menyimpan.');
     }
@@ -128,8 +135,10 @@ function saveReceiptDraft(mysqli $db, array $user, string $type): void
         'number' => $draft['number'],
         'hash' => $draft['hash'],
         'notes' => $draft['notes'],
-        'total' => receiptMoney($draft['total']),
+        'total' => $type === 'keluar' && !$draft['scanned'] && $draft['total'] === '' ? null : receiptMoney($draft['total']),
         'user' => $user['username'],
+        'buyer' => ($draft['buyer'] ?? '') ?: null,
+        'payment' => ($draft['payment'] ?? '') ?: null,
     ];
 
     $items = [];

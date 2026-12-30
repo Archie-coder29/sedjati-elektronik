@@ -130,9 +130,11 @@ function recordSale(mysqli $db, array $user, array $items, string $description, 
         checkReceiptTotal($source, $grandTotal);
 
         $itemCount = count($items);
-        $header = $db->prepare('INSERT INTO nota (no_nota, tanggal, deskripsi, total_nota, jml_item, dibuat_oleh)
-            VALUES (?, ?, ?, ?, ?, ?)');
-        $header->bind_param('sssiis', $receipt, $date, $description, $grandTotal, $itemCount, $user['username']);
+        $buyer = $source['buyer'] ?? null;
+        $payment = $source['payment'] ?? null;
+        $header = $db->prepare('INSERT INTO nota (no_nota, tanggal, deskripsi, total_nota, jml_item, dibuat_oleh, nama_pembeli, metode_pembayaran)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+        $header->bind_param('sssiisss', $receipt, $date, $description, $grandTotal, $itemCount, $user['username'], $buyer, $payment);
         $header->execute();
         $db->commit();
     } catch (Throwable $error) {
@@ -219,7 +221,7 @@ function addReceiptAmount(int $sum, int $amount): int
 
 function checkReceiptTotal(?array $source, int $total): void
 {
-    if ($source !== null && $source['total'] !== $total) {
+    if (($source['total'] ?? null) !== null && $source['total'] !== $total) {
         throw new DomainException('Total baris tidak sama dengan total nota. Cocokkan jumlah, harga, dan nilai akhir tiap baris.');
     }
 }

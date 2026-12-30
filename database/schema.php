@@ -2,7 +2,7 @@
 
 function ensureSchema(mysqli $db): void
 {
-    if (schemaReady($db, 4)) {
+    if (schemaReady($db, 5)) {
         return;
     }
 
@@ -31,6 +31,15 @@ function ensureSchema(mysqli $db): void
                 kode_barang VARCHAR(20) NOT NULL
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
             $db->query('INSERT INTO sedjati_schema (version) VALUES (4)');
+        }
+        if (!schemaReady($db, 5)) {
+            if ($db->query("SHOW COLUMNS FROM nota WHERE Field = 'nama_pembeli'")->num_rows === 0) {
+                $db->query('ALTER TABLE nota ADD COLUMN nama_pembeli VARCHAR(150) NULL');
+            }
+            if ($db->query("SHOW COLUMNS FROM nota WHERE Field = 'metode_pembayaran'")->num_rows === 0) {
+                $db->query('ALTER TABLE nota ADD COLUMN metode_pembayaran VARCHAR(16) NULL');
+            }
+            $db->query('INSERT INTO sedjati_schema (version) VALUES (5)');
         }
     } finally {
         $db->query("SELECT RELEASE_LOCK('$lock')");

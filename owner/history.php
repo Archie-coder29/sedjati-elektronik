@@ -131,7 +131,7 @@ if ($f_tipe !== 'masuk') {
             <thead><tr>
                 <th>No. Nota</th>
                 <th>Tanggal &amp; Waktu</th>
-                <th>Deskripsi / Catatan</th>
+                <th>Pembeli / Catatan</th>
                 <th class="col-c">Jml Item</th>
                 <th class="col-r">Total Nota</th>
                 <th class="col-c">Detail</th>
@@ -151,7 +151,12 @@ if ($f_tipe !== 'masuk') {
                         <span style="color:var(--slate-400)"><?= date('H:i', strtotime($row['tanggal'])) ?></span>
                     </td>
                     <td style="font-size:13px; color:var(--slate-600)">
-                        <?= e($row['deskripsi'] ?: '—') ?>
+                        <?php if ($row['nama_pembeli'] !== null || $row['metode_pembayaran'] !== null): ?>
+                            <div class="fw-bold"><?= e(implode(' · ', array_filter([$row['nama_pembeli'], receiptPayments()[$row['metode_pembayaran']] ?? null]))) ?></div>
+                        <?php endif; ?>
+                        <?php if ($row['deskripsi'] || ($row['nama_pembeli'] === null && $row['metode_pembayaran'] === null)): ?>
+                            <?= e($row['deskripsi'] ?: '—') ?>
+                        <?php endif; ?>
                     </td>
                     <td class="col-c">
                         <span class="bdg bdg-amber"><?= $row['jml_item'] ?> item</span>

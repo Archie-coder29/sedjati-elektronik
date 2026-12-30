@@ -3,44 +3,43 @@
 $incoming = $view === 'scan_masuk';
 $type = $incoming ? 'masuk' : 'keluar';
 $suffix = $incoming ? 'masuk' : 'jual';
-$draft = $_SESSION['receipt_draft'][$type] ?? null;
+$draft = $_SESSION['receipt_draft'][$type] ??= blankReceiptDraft();
+$canReset = $draft['scanned'] || isset($draft['review']);
 $scanIssue = receiptScanIssue();
 $ready = $scanIssue === null;
+$scanTitle = $incoming ? 'Foto atau Pilih File Nota Vendor' : 'Foto atau Pilih File Nota Penjualan';
+$moneyPattern = '[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+';
 ?>
 
-<div class="receipt-workspace">
-<section class="card receipt-panel" aria-labelledby="receipt-upload-heading">
-    <?php if ($draft): ?>
-        <details class="receipt-replace">
-            <summary id="receipt-upload-heading">Ganti lampiran nota</summary>
-    <?php else: ?>
-        <header class="receipt-heading">
-            <h1 id="receipt-upload-heading">Lampirkan nota</h1>
-            <p>Foto atau unggah seluruh nota dengan jelas. Rincian yang terbaca akan langsung mengisi formulir.</p>
-        </header>
-    <?php endif; ?>
+<div class="receipt-workspace <?= $incoming ? 'receipt-incoming' : 'receipt-sale' ?>">
+<section class="card receipt-panel receipt-upload-panel" aria-labelledby="receipt-upload-heading">
     <form method="POST" action="index.php?view=<?= e($view) ?>" enctype="multipart/form-data" id="scan-upload" data-scan-in-place>
         <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
         <input type="hidden" name="action" value="baca_nota_<?= e($suffix) ?>">
-        <div class="receipt-methods">
-            <label class="receipt-method receipt-method-upload">
-                <span class="receipt-method-icon" aria-hidden="true"></span>
-                <span>
-                    <strong>Unggah Foto atau PDF</strong>
-                    <small id="scan-file-formats">JPG, PNG, WebP, atau PDF · maksimal 5 MB</small>
-                </span>
-                <input type="file" id="scan-file" name="nota_fisik" class="receipt-file-input"
-                       aria-label="Unggah Foto atau PDF" aria-describedby="scan-file-formats"
-                       accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" required>
-            </label>
-            <button class="receipt-method receipt-method-camera" type="button" id="scan-camera-open" hidden>
-                <span class="receipt-method-icon" aria-hidden="true"></span>
-                <span>
-                    <strong id="scan-camera-label">Buka Kamera</strong>
-                    <small>Ambil foto nota langsung</small>
-                </span>
-            </button>
-            <input type="file" id="scan-native-camera" name="nota_kamera" accept="image/*" capture="environment" hidden>
+        <div class="receipt-upload-intro">
+            <div>
+                <h2 class="card-title" id="receipt-upload-heading"><?= e($scanTitle) ?></h2>
+                <p class="card-sub" id="scan-file-formats">JPG, PNG, WebP, atau PDF · maksimal 5 MB</p>
+                <div class="receipt-methods">
+                    <button class="btn btn-amber" type="button" id="scan-camera-open" hidden>
+                        <span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>
+                        <span id="scan-camera-label">Foto Nota</span>
+                    </button>
+                    <label class="btn btn-ghost receipt-file-button">
+                        <span class="material-symbols-outlined" aria-hidden="true">upload_file</span> Pilih File Nota
+                        <input type="file" id="scan-file" name="nota_fisik" class="receipt-file-input"
+                               aria-label="Pilih File Nota" aria-describedby="scan-file-formats"
+                               accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" required>
+                    </label>
+                    <input type="file" id="scan-native-camera" name="nota_kamera" accept="image/*" capture="environment" hidden>
+                </div>
+            </div>
+            <?php if ($draft['scanned']): ?>
+                <div class="receipt-scan-result">
+                    <span class="material-symbols-outlined" aria-hidden="true">fact_check</span>
+                    <div><strong>Nota Terbaca</strong><small><?= count($draft['items']) ?> baris barang terdeteksi</small></div>
+                </div>
+            <?php endif; ?>
         </div>
         <div class="scan-camera" id="scan-camera-panel" hidden>
             <div class="scan-camera-feed">
@@ -68,21 +67,22 @@ $ready = $scanIssue === null;
             <p class="receipt-notice"><?= e($scanIssue) ?> Pemilik toko bisa mengaktifkan pembacaan lewat Pengaturan Toko.</p>
         <?php endif; ?>
         <div class="receipt-actions">
-            <button class="btn btn-ghost" type="submit" form="scan-manual" id="scan-manual-submit">Isi Manual</button>
+            <?php if ($canReset): ?>
+                <button class="btn btn-ghost" type="submit" form="scan-manual" id="scan-manual-submit">Nota Baru</button>
+            <?php endif; ?>
             <button class="btn btn-slate" type="submit" id="scan-upload-submit" <?= $ready ? '' : 'disabled' ?>>
-                <?= $draft ? 'Baca Ulang Nota' : 'Baca Nota' ?>
+                <?= $draft['scanned'] ? 'Baca Ulang Nota' : 'Baca Nota' ?>
             </button>
         </div>
     </form>
-    <?php if ($draft): ?></details><?php endif; ?>
-    <form method="POST" id="scan-manual" <?= $draft ? 'data-confirm="Ganti draf ini dengan nota kertas baru?"' : '' ?>>
+    <form method="POST" id="scan-manual" data-confirm="Ganti draf ini dengan nota baru?">
         <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
         <input type="hidden" name="action" value="salin_nota_<?= e($suffix) ?>">
     </form>
 </section>
 
-<?php if ($draft):
-    $stockItems = $koneksi->query('SELECT kode, nama, satuan, satuan_kemasan, isi_kemasan FROM barang WHERE aktif = 1 ORDER BY nama, kode');
+<?php
+    $stockItems = $koneksi->query('SELECT kode, nama, harga, stok, satuan, satuan_kemasan, isi_kemasan FROM barang WHERE aktif = 1 ORDER BY nama, kode');
     $codes = [];
     $names = [];
     $choices = $stockItems->fetch_all(MYSQLI_ASSOC);
@@ -110,44 +110,72 @@ $ready = $scanIssue === null;
         }
         unset($row);
     }
-    $renderLine = static function ($index, array $row) use ($incoming): void {
+    $renderLine = static function ($index, array $row) use ($incoming, $choices, $productsByCode, $moneyPattern): void {
         $field = static fn (string $name): string => "lines[$index][$name]";
         $value = static fn (string $name): string => e($row[$name] ?? '');
+        $selected = $row['code'] ?? '';
+        $product = $productsByCode[$selected] ?? null;
         ?>
         <fieldset class="scan-line">
-            <legend>Barang</legend>
-            <?php if (!empty($row['source_code']) || !empty($row['source_unit'])): ?>
-                <div class="scan-source"><?= e(implode(' · ', array_filter([$row['source_code'] ?? '', $row['source_unit'] ?? '']))) ?></div>
-            <?php endif; ?>
+            <legend class="receipt-visually-hidden" data-line-legend>Barang</legend>
             <input type="hidden" name="<?= $field('source_code') ?>" value="<?= $value('source_code') ?>">
             <input type="hidden" name="<?= $field('source_unit') ?>" value="<?= $value('source_unit') ?>">
-            <div class="scan-fields">
-                <?php if (!empty($row['name'])): ?>
-                    <label><span class="form-label">Nama pada Nota</span>
-                        <input class="form-input" name="<?= $field('name') ?>" value="<?= $value('name') ?>" readonly>
+            <div class="receipt-row">
+                <span class="receipt-row-number" data-row-number aria-hidden="true"><?= is_int($index) ? $index + 1 : '' ?></span>
+                <?php if ($incoming): ?>
+                    <label class="receipt-item-name"><span class="receipt-cell-label">Nama Barang di Nota</span>
+                        <input class="form-input" name="<?= $field('name') ?>" maxlength="150" value="<?= $value('name') ?>" placeholder="Nama pada nota" data-receipt-name>
+                    </label>
+                    <label><span class="receipt-cell-label">Kode Barang</span>
+                        <input class="form-input" list="scan-products" name="<?= $field('code') ?>" maxlength="20" value="<?= $value('code') ?>" placeholder="SKU" data-receipt-product>
+                    </label>
+                <?php else: ?>
+                    <label class="receipt-item-name"><span class="receipt-cell-label">Nama Barang</span>
+                        <select class="form-select" name="<?= $field('code') ?>" required data-receipt-product>
+                            <option value="">Pilih barang</option>
+                            <?php if ($selected !== '' && !$product): ?>
+                                <option value="<?= e($selected) ?>" selected><?= e($selected) ?> (tidak aktif)</option>
+                            <?php endif; ?>
+                            <?php foreach ($choices as $choice): ?>
+                                <option value="<?= e($choice['kode']) ?>" <?= $selected === $choice['kode'] ? 'selected' : '' ?>><?= e($choice['nama'] . ' · ' . $choice['kode']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <input type="hidden" name="<?= $field('name') ?>" value="<?= $value('name') ?>">
+                        <?php if (!empty($row['name']) && $row['name'] !== ($product['nama'] ?? null)): ?>
+                            <small>Pada nota: <?= $value('name') ?></small>
+                        <?php endif; ?>
+                        <small data-receipt-stock <?= $product ? '' : 'hidden' ?>><?= $product ? 'Sisa stok: ' . e(displayStock($product['stok'], $product['satuan'])) : '' ?></small>
                     </label>
                 <?php endif; ?>
-                <label><span class="form-label">SKU Katalog</span>
-                    <input class="form-input" list="scan-products" name="<?= $field('code') ?>" maxlength="20" value="<?= $value('code') ?>" <?= $incoming ? '' : 'required' ?>>
-                </label>
-                <label><span class="form-label">Jumlah</span>
-                    <input class="form-input" name="<?= $field('qty') ?>" maxlength="20" inputmode="decimal" value="<?= $value('qty') ?>" required>
-                </label>
-                <label><span class="form-label">Satuan</span>
-                    <select class="form-select" name="<?= $field('unit') ?>" required>
+                <div>
+                    <label class="receipt-cell-label" for="scan-qty-<?= e((string) $index) ?>">Jumlah</label>
+                    <div class="receipt-stepper">
+                        <button class="btn btn-ghost" type="button" data-qty-change="-1" aria-label="Kurangi jumlah">−</button>
+                        <input class="form-input" id="scan-qty-<?= e((string) $index) ?>" name="<?= $field('qty') ?>" maxlength="20" inputmode="decimal" value="<?= $value('qty') ?>" required data-receipt-qty>
+                        <button class="btn btn-ghost" type="button" data-qty-change="1" aria-label="Tambah jumlah">+</button>
+                    </div>
+                </div>
+                <label><span class="receipt-cell-label">Satuan</span>
+                    <select class="form-select" name="<?= $field('unit') ?>" required data-receipt-unit>
                         <option value="">Pilih</option>
                         <?php foreach ([...inventoryUnits(), 'm'] as $unit): ?>
                             <option value="<?= e($unit) ?>" <?= ($row['unit'] ?? '') === $unit ? 'selected' : '' ?>><?= e($unit) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </label>
-                <label><span class="form-label">Harga per Satuan (Rp)</span>
-                    <input class="form-input" name="<?= $field('price') ?>" maxlength="10" inputmode="numeric" pattern="[0-9]+" value="<?= $value('price') ?>" required>
+                <label><span class="receipt-cell-label">Harga Satuan (Rp)</span>
+                    <input class="form-input receipt-money" name="<?= $field('price') ?>" maxlength="13" inputmode="numeric" pattern="<?= e($moneyPattern) ?>" value="<?= $value('price') ?>" required data-receipt-price>
                 </label>
-                <label><span class="form-label">Nilai Akhir Baris (Rp)</span>
-                    <input class="form-input" name="<?= $field('subtotal') ?>" maxlength="18" inputmode="numeric" pattern="[0-9]+" value="<?= $value('subtotal') ?>">
+                <label><span class="receipt-cell-label">Subtotal (Rp)</span>
+                    <input class="form-input receipt-money receipt-subtotal" name="<?= $field('subtotal') ?>" maxlength="23" inputmode="numeric" pattern="<?= e($moneyPattern) ?>" value="<?= $value('subtotal') ?>" data-receipt-subtotal>
                 </label>
+                <button class="btn btn-ghost receipt-remove" type="button" data-remove-receipt-line>
+                    <span class="material-symbols-outlined" aria-hidden="true">delete</span> Hapus
+                </button>
             </div>
+            <?php if (!empty($row['source_code']) || !empty($row['source_unit'])): ?>
+                <div class="scan-source">Pada nota: <?= e(implode(' · ', array_filter([$row['source_code'] ?? '', $row['source_unit'] ?? '']))) ?></div>
+            <?php endif; ?>
             <?php if ($incoming): ?>
                 <details class="scan-new-product" <?= !empty($row['new_code']) ? 'open' : '' ?>>
                     <summary>Buat barang baru dari baris ini</summary>
@@ -178,61 +206,120 @@ $ready = $scanIssue === null;
                     <small>Kosongkan SKU Katalog jika membuat barang baru. Untuk kabel potong, isi stok minimum dan isi kemasan dalam cm. Harga jualnya per meter.</small>
                 </details>
             <?php endif; ?>
-            <button class="btn btn-ghost btn-sm" type="button" data-remove-receipt-line>Hapus Baris</button>
         </fieldset>
         <?php
     };
 ?>
-<section class="card receipt-panel" id="rincian-nota">
-    <div class="card-header">
-        <div>
-            <div class="card-title"><?= $draft['scanned'] ? 'Periksa Rincian Nota' : 'Isi Rincian Nota' ?></div>
-            <div class="card-sub">Cocokkan barang, jumlah, harga, dan total dengan nota fisik.</div>
-            <?php if (!empty($draft['needs_review'])): ?>
-                <p class="receipt-notice"><strong>Perlu dicek.</strong> Lihat catatan pembacaan di bawah.</p>
-            <?php endif; ?>
-        </div>
-    </div>
-    <form method="POST">
+    <form method="POST" id="rincian-nota">
         <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
         <input type="hidden" name="action" value="simpan_scan_<?= e($suffix) ?>">
         <input type="hidden" name="draft_token" value="<?= e($draft['token']) ?>">
-        <div class="scan-fields">
-            <label><span class="form-label">ID Transaksi</span>
-                <input class="form-input" value="Otomatis saat disimpan" readonly>
-            </label>
-            <label><span class="form-label">Nomor Nota Fisik</span>
-                <input class="form-input" name="number" maxlength="100" value="<?= e($draft['number']) ?>" placeholder="Opsional">
-            </label>
-            <label><span class="form-label">Tanggal Nota</span><input class="form-input" type="date" name="date" max="<?= date('Y-m-d') ?>" value="<?= e($draft['date']) ?>" required></label>
-            <?php if ($incoming): ?>
-                <label><span class="form-label">Vendor</span><input class="form-input" name="vendor" maxlength="150" value="<?= e($draft['vendor']) ?>" required></label>
-            <?php endif; ?>
-            <label><span class="form-label">Total Nota (Rp)</span>
-                <input class="form-input" name="total" maxlength="18" inputmode="numeric" pattern="[0-9]+" value="<?= e($draft['total']) ?>" required>
-                <?php if (!empty($draft['total_from_items']) && !isset($draft['review'])): ?>
-                    <small>Total dijumlahkan dari nilai akhir tiap baris. Cocokkan dengan nota.</small>
+        <section class="card receipt-panel" aria-labelledby="receipt-info-heading">
+            <div class="receipt-section-heading">
+                <h2 class="card-title" id="receipt-info-heading"><?= $incoming ? 'Informasi Header Nota' : 'Informasi Pembeli &amp; Pembayaran' ?></h2>
+                <p class="card-sub"><?= $incoming ? 'Cocokkan data pembelian dengan nota fisik.' : 'Isi nama pembeli dan pilih cara pelanggan membayar.' ?></p>
+                <?php if (!empty($draft['needs_review'])): ?>
+                    <p class="receipt-notice"><strong>Perlu dicek.</strong> Lihat catatan pembacaan di bawah.</p>
                 <?php endif; ?>
-            </label>
+            </div>
+            <?php if (!$incoming):
+                $payment = $draft['payment'] ?? ($draft['scanned'] ? '' : 'tunai');
+                $paymentIcons = ['tunai' => 'payments', 'transfer' => 'account_balance', 'qris' => 'qr_code_2'];
+            ?>
+                <div class="receipt-info-grid receipt-buyer-grid">
+                    <label><span class="form-label">Nama Pembeli</span>
+                        <input class="form-input" name="buyer" maxlength="150" value="<?= e($draft['buyer'] ?? '') ?>" placeholder="Umum / Cash">
+                    </label>
+                    <label><span class="form-label">Tanggal Nota</span>
+                        <input class="form-input" type="date" name="date" max="<?= date('Y-m-d') ?>" value="<?= e($draft['date']) ?>" required>
+                    </label>
+                </div>
+                <fieldset class="receipt-payment">
+                    <legend class="form-label">Metode Pembayaran</legend>
+                    <div class="receipt-payment-options">
+                        <?php foreach (receiptPayments() as $method => $label): ?>
+                            <label class="receipt-payment-option">
+                                <input type="radio" name="payment" value="<?= e($method) ?>" <?= $payment === $method ? 'checked' : '' ?> required>
+                                <span class="material-symbols-outlined" aria-hidden="true"><?= e($paymentIcons[$method]) ?></span>
+                                <strong><?= e($label) ?></strong>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                </fieldset>
+                <details class="receipt-paper-details" <?= $draft['scanned'] || $draft['number'] !== '' || $draft['total'] !== '' || $draft['notes'] !== '' ? 'open' : '' ?>>
+                    <summary>Detail Nota Fisik</summary>
+            <?php endif; ?>
+            <div class="receipt-info-grid">
+                <label><span class="form-label">ID Transaksi</span>
+                    <input class="form-input receipt-readonly" value="Otomatis" readonly>
+                </label>
+                <label><span class="form-label">No. Nota Fisik</span>
+                    <input class="form-input" name="number" maxlength="100" value="<?= e($draft['number']) ?>" placeholder="Opsional">
+                </label>
+                <?php if ($incoming): ?>
+                    <label><span class="form-label">Tanggal Nota</span>
+                        <input class="form-input" type="date" name="date" max="<?= date('Y-m-d') ?>" value="<?= e($draft['date']) ?>" required>
+                    </label>
+                    <label class="receipt-vendor-field"><span class="form-label">Nama Vendor</span>
+                        <input class="form-input" name="vendor" maxlength="150" value="<?= e($draft['vendor']) ?>" required>
+                    </label>
+                <?php endif; ?>
+                <label class="receipt-paper-total-field"><span class="form-label">Total Nota (Rp)</span>
+                    <input class="form-input receipt-money" id="receipt-paper-total" name="total" maxlength="23" inputmode="numeric" pattern="<?= e($moneyPattern) ?>" value="<?= e($draft['total']) ?>" <?= $incoming || $draft['scanned'] ? 'required' : '' ?>>
+                    <?php if (!empty($draft['total_from_items']) && !isset($draft['review'])): ?>
+                        <small>Cocokkan total awal ini dengan nota fisik.</small>
+                    <?php endif; ?>
+                </label>
+                <label class="receipt-notes-field"><span class="form-label">Catatan</span>
+                    <textarea class="form-input" name="notes" maxlength="255" rows="2" placeholder="Diskon, pajak, atau ongkos kirim"><?= e($draft['notes']) ?></textarea>
+                </label>
+            </div>
+            <?php if (!$incoming): ?></details><?php endif; ?>
+        </section>
+        <section class="card receipt-panel" aria-labelledby="receipt-lines-heading">
+            <div class="receipt-section-heading receipt-lines-heading">
+                <h2 class="card-title" id="receipt-lines-heading"><?= $incoming ? 'Daftar Barang di Nota' : 'Daftar Barang Terjual' ?></h2>
+                <p class="card-sub"><?= $incoming ? 'Periksa jumlah dan harga per baris.' : 'Stok berkurang saat penjualan disimpan.' ?></p>
+            </div>
+            <datalist id="scan-products">
+                <?php foreach ($choices as $choice): ?>
+                    <option value="<?= e($choice['kode']) ?>" data-name="<?= e($choice['nama']) ?>" data-price="<?= (int) $choice['harga'] ?>"
+                            data-unit="<?= e($incoming ? $choice['satuan'] : sellingUnit($choice['satuan'])) ?>"
+                            data-stock="<?= e(displayStock($choice['stok'], $choice['satuan'])) ?>"><?= e($choice['nama']) ?></option>
+                <?php endforeach; ?>
+            </datalist>
+            <div class="receipt-table">
+                <div class="receipt-row receipt-row-head" aria-hidden="true">
+                    <span>No.</span><span><?= $incoming ? 'Nama Barang di Nota' : 'Nama Barang' ?></span>
+                    <?php if ($incoming): ?><span>Kode Barang</span><?php endif; ?>
+                    <span>Jumlah</span><span>Satuan</span><span>Harga Satuan (Rp)</span><span>Subtotal (Rp)</span><span>Aksi</span>
+                </div>
+                <div id="scan-receipt-lines"><?php foreach ($rows as $index => $row) $renderLine($index, $row); ?></div>
+            </div>
+            <template id="scan-line-template"><?php $renderLine('NEW', []); ?></template>
+            <button class="btn btn-ghost receipt-add" id="add-scan-line" type="button">
+                <span class="material-symbols-outlined" aria-hidden="true">add_circle</span> <?= $incoming ? 'Tambah Baris Barang' : 'Tambah Barang' ?>
+            </button>
+            <?php if ($draft['scanned']): ?>
+                <label class="scan-confirm"><input type="checkbox" name="confirm" value="1" required> Rincian sudah sesuai dengan nota fisik.</label>
+            <?php else: ?>
+                <input type="hidden" name="confirm" value="1">
+            <?php endif; ?>
+        </section>
+        <div class="receipt-summary">
+            <div class="receipt-summary-totals">
+                <?php if ($incoming): ?>
+                    <div><span>Total Nota Fisik</span><strong id="receipt-total-printed">—</strong></div>
+                <?php endif; ?>
+                <div><span><?= $incoming ? 'Total Hitungan Barang' : 'Total Tagihan' ?></span><strong id="receipt-total-calculated">—</strong></div>
+                <span id="receipt-balance" class="bdg" role="status" hidden></span>
+            </div>
+            <button class="btn <?= $incoming ? 'btn-amber' : 'btn-green' ?>" type="submit">
+                <span class="material-symbols-outlined" aria-hidden="true"><?= $incoming ? 'save' : 'check_circle' ?></span>
+                <?= $incoming ? 'Simpan Pembelian' : 'Simpan Penjualan' ?>
+            </button>
         </div>
-        <label class="form-group scan-notes">
-            <span class="form-label">Catatan</span>
-            <textarea class="form-input" name="notes" maxlength="255" rows="2"><?= e($draft['notes']) ?></textarea>
-        </label>
-        <p class="card-sub form-group">Nilai akhir baris boleh dikosongkan untuk dihitung dari jumlah dan harga. Jika ada diskon atau pajak, isi nilai akhir agar semua baris sesuai dengan total nota.</p>
-        <datalist id="scan-products">
-            <?php foreach ($choices as $choice): ?>
-                <option value="<?= e($choice['kode']) ?>"><?= e($choice['nama'] . ' · ' . $choice['satuan'] . ($choice['satuan_kemasan'] ? ' · ' . $choice['satuan_kemasan'] . ' isi ' . $choice['isi_kemasan'] : '')) ?></option>
-            <?php endforeach; ?>
-        </datalist>
-        <div id="scan-receipt-lines"><?php foreach ($rows as $index => $row) $renderLine($index, $row); ?></div>
-        <template id="scan-line-template"><?php $renderLine('NEW', []); ?></template>
-        <button class="btn btn-ghost" id="add-scan-line" type="button">Tambah Baris</button>
-        <label class="scan-confirm"><input type="checkbox" name="confirm" value="1" required> Rincian sudah sesuai dengan nota fisik.</label>
-        <button class="btn btn-green" type="submit">Simpan Nota</button>
     </form>
-</section>
-<?php endif; ?>
 </div>
 <script defer src="<?= e(assetUrl('assets/js/receipt-scan.js')) ?>"></script>
 <script defer src="<?= e(assetUrl('assets/js/receipt-camera.js')) ?>"></script>
