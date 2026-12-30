@@ -100,21 +100,34 @@ $moneyPattern = '[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+';
             $nameMatch = $names[scanLookupKey($row['name'] ?? '')] ?? '';
             $aliasMatch = $aliases[$index] ?? '';
             $candidates = array_unique(array_filter([$codeMatch, $nameMatch, $aliasMatch]));
-            $row['code'] = count($candidates) === 1 ? reset($candidates) : '';
-            if ($row['code'] !== '' && empty($row['unit']) && empty($row['source_unit'])) {
-                $product = $productsByCode[$row['code']];
-                if ($product['satuan'] !== 'cm' && !$product['satuan_kemasan']) {
-                    $row['unit'] = $product['satuan'];
-                }
-            }
+            $confirmedName = $nameMatch !== '' || $aliasMatch !== '' || empty($row['name']);
+            $row['code'] = count($candidates) === 1 && $confirmedName ? reset($candidates) : '';
         }
         unset($row);
     }
-    $renderLine = static function ($index, array $row) use ($incoming, $choices, $productsByCode, $moneyPattern): void {
+    $renderProducts = static function (string $selected) use ($choices, $productsByCode): void { ?>
+        <option value="">Pilih barang</option>
+        <?php if ($selected !== '' && !isset($productsByCode[$selected])): ?>
+            <option value="<?= e($selected) ?>" selected><?= e($selected) ?> (tidak aktif)</option>
+        <?php endif; ?>
+        <?php foreach ($choices as $choice): ?>
+            <option value="<?= e($choice['kode']) ?>" <?= $selected === $choice['kode'] ? 'selected' : '' ?>><?= e($choice['nama'] . ' · ' . $choice['kode']) ?></option>
+        <?php endforeach; ?>
+    <?php };
+    $draftWasScanned = $draft['scanned'];
+    $renderLine = static function ($index, array $row) use ($incoming, $productsByCode, $moneyPattern, $renderProducts, $draftWasScanned): void {
         $field = static fn (string $name): string => "lines[$index][$name]";
         $value = static fn (string $name): string => e($row[$name] ?? '');
         $selected = $row['code'] ?? '';
         $product = $productsByCode[$selected] ?? null;
+        $listedUnit = $row['unit'] ?? '';
+        $sourceUnit = $row['source_unit'] ?? '';
+        $unitOptions = $product ? receiptUnitOptions($product) : [];
+        $selectedUnit = $product ? receiptCatalogUnit($listedUnit, $product['satuan']) : '';
+        if ($listedUnit === '' && $sourceUnit === '' && count($unitOptions) === 1) {
+            $selectedUnit = array_key_first($unitOptions);
+        }
+        $noticeId = 'scan-line-note-' . $index;
         ?>
         <fieldset class="scan-line">
             <legend class="receipt-visually-hidden" data-line-legend>Barang</legend>
@@ -126,21 +139,17 @@ $moneyPattern = '[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+';
                     <label class="receipt-item-name"><span class="receipt-cell-label">Nama Barang di Nota</span>
                         <input class="form-input" name="<?= $field('name') ?>" maxlength="150" value="<?= $value('name') ?>" placeholder="Nama pada nota" data-receipt-name>
                     </label>
-                    <label><span class="receipt-cell-label">Kode Barang</span>
-                        <input class="form-input" list="scan-products" name="<?= $field('code') ?>" maxlength="20" value="<?= $value('code') ?>" placeholder="SKU" data-receipt-product>
+                    <label class="receipt-catalog-field"><span class="receipt-cell-label">Barang di Katalog</span>
+                        <select class="form-select" name="<?= $field('code') ?>" aria-describedby="<?= e($noticeId) ?>" data-receipt-product>
+                            <?php $renderProducts($selected); ?>
+                        </select>
                     </label>
                 <?php else: ?>
                     <label class="receipt-item-name"><span class="receipt-cell-label">Nama Barang</span>
-                        <select class="form-select" name="<?= $field('code') ?>" required data-receipt-product>
-                            <option value="">Pilih barang</option>
-                            <?php if ($selected !== '' && !$product): ?>
-                                <option value="<?= e($selected) ?>" selected><?= e($selected) ?> (tidak aktif)</option>
-                            <?php endif; ?>
-                            <?php foreach ($choices as $choice): ?>
-                                <option value="<?= e($choice['kode']) ?>" <?= $selected === $choice['kode'] ? 'selected' : '' ?>><?= e($choice['nama'] . ' · ' . $choice['kode']) ?></option>
-                            <?php endforeach; ?>
+                        <select class="form-select" name="<?= $field('code') ?>" aria-describedby="<?= e($noticeId) ?>" required data-receipt-product>
+                            <?php $renderProducts($selected); ?>
                         </select>
-                        <input type="hidden" name="<?= $field('name') ?>" value="<?= $value('name') ?>">
+                        <input type="hidden" name="<?= $field('name') ?>" value="<?= $value('name') ?>" data-receipt-name>
                         <?php if (!empty($row['name']) && $row['name'] !== ($product['nama'] ?? null)): ?>
                             <small>Pada nota: <?= $value('name') ?></small>
                         <?php endif; ?>
@@ -156,10 +165,12 @@ $moneyPattern = '[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+';
                     </div>
                 </div>
                 <label><span class="receipt-cell-label">Satuan</span>
-                    <select class="form-select" name="<?= $field('unit') ?>" required data-receipt-unit>
-                        <option value="">Pilih</option>
-                        <?php foreach ([...inventoryUnits(), 'm'] as $unit): ?>
-                            <option value="<?= e($unit) ?>" <?= ($row['unit'] ?? '') === $unit ? 'selected' : '' ?>><?= e($unit) ?></option>
+                    <select class="form-select" name="<?= $field('unit') ?>" aria-describedby="<?= e($noticeId) ?>" required
+                            data-receipt-unit data-listed-unit="<?= e($listedUnit) ?>" data-note-unit="<?= e($sourceUnit) ?>"
+                            data-scanned-row="<?= $row !== [] && $draftWasScanned ? '1' : '0' ?>">
+                        <option value="">Pilih satuan</option>
+                        <?php foreach ($unitOptions as $unit => $label): ?>
+                            <option value="<?= e($unit) ?>" <?= $selectedUnit === $unit ? 'selected' : '' ?>><?= e($label) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </label>
@@ -176,15 +187,16 @@ $moneyPattern = '[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+';
             <?php if (!empty($row['source_code']) || !empty($row['source_unit'])): ?>
                 <div class="scan-source">Pada nota: <?= e(implode(' · ', array_filter([$row['source_code'] ?? '', $row['source_unit'] ?? '']))) ?></div>
             <?php endif; ?>
+            <p class="receipt-line-notice" id="<?= e($noticeId) ?>" data-receipt-line-notice hidden></p>
             <?php if ($incoming): ?>
                 <details class="scan-new-product" <?= !empty($row['new_code']) ? 'open' : '' ?>>
                     <summary>Buat barang baru dari baris ini</summary>
                     <div class="scan-fields">
-                        <label><span class="form-label">Kode SKU Baru</span><input class="form-input" name="<?= $field('new_code') ?>" maxlength="20" value="<?= $value('new_code') ?>"></label>
+                        <label><span class="form-label">Kode SKU Baru</span><input class="form-input" name="<?= $field('new_code') ?>" maxlength="20" value="<?= $value('new_code') ?>" data-new-receipt-code></label>
                         <label><span class="form-label">Nama Barang</span><input class="form-input" name="<?= $field('new_name') ?>" maxlength="150" value="<?= e($row['new_name'] ?? $row['name'] ?? '') ?>"></label>
                         <label><span class="form-label">Kategori</span><input class="form-input" name="<?= $field('new_category') ?>" maxlength="60" value="<?= $value('new_category') ?>"></label>
                         <label><span class="form-label">Satuan Stok</span>
-                            <select class="form-select" name="<?= $field('new_unit') ?>">
+                            <select class="form-select" name="<?= $field('new_unit') ?>" data-new-receipt-unit>
                                 <option value="">Pilih</option>
                                 <?php foreach (inventoryUnits() as $unit): ?>
                                     <option value="<?= e($unit) ?>" <?= ($row['new_unit'] ?? '') === $unit ? 'selected' : '' ?>><?= e($unit) ?></option>
@@ -194,14 +206,14 @@ $moneyPattern = '[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+';
                         <label><span class="form-label">Harga Jual (Rp)</span><input class="form-input" name="<?= $field('new_price') ?>" maxlength="10" inputmode="numeric" value="<?= $value('new_price') ?>"></label>
                         <label><span class="form-label">Stok Minimum</span><input class="form-input" name="<?= $field('new_minimum') ?>" maxlength="10" inputmode="numeric" value="<?= $value('new_minimum') ?>"></label>
                         <label><span class="form-label">Kemasan Beli</span>
-                            <select class="form-select" name="<?= $field('new_package') ?>">
+                            <select class="form-select" name="<?= $field('new_package') ?>" data-new-receipt-package>
                                 <option value="">Tanpa kemasan</option>
                                 <?php foreach (packageUnits() as $unit): ?>
                                     <option value="<?= e($unit) ?>" <?= ($row['new_package'] ?? '') === $unit ? 'selected' : '' ?>><?= e($unit) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </label>
-                        <label><span class="form-label">Isi per Kemasan</span><input class="form-input" name="<?= $field('new_package_count') ?>" maxlength="10" inputmode="numeric" value="<?= $value('new_package_count') ?>"></label>
+                        <label><span class="form-label">Isi per Kemasan</span><input class="form-input" name="<?= $field('new_package_count') ?>" maxlength="10" inputmode="numeric" value="<?= $value('new_package_count') ?>" data-new-receipt-package-size></label>
                     </div>
                     <small>Kosongkan SKU Katalog jika membuat barang baru. Untuk kabel potong, isi stok minimum dan isi kemasan dalam cm. Harga jualnya per meter.</small>
                 </details>
@@ -279,19 +291,20 @@ $moneyPattern = '[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+';
         <section class="card receipt-panel" aria-labelledby="receipt-lines-heading">
             <div class="receipt-section-heading receipt-lines-heading">
                 <h2 class="card-title" id="receipt-lines-heading"><?= $incoming ? 'Daftar Barang di Nota' : 'Daftar Barang Terjual' ?></h2>
-                <p class="card-sub"><?= $incoming ? 'Periksa jumlah dan harga per baris.' : 'Stok berkurang saat penjualan disimpan.' ?></p>
+                <p class="card-sub">Pilih barang di katalog untuk melihat satuan yang tersedia.</p>
             </div>
             <datalist id="scan-products">
                 <?php foreach ($choices as $choice): ?>
                     <option value="<?= e($choice['kode']) ?>" data-name="<?= e($choice['nama']) ?>" data-price="<?= (int) $choice['harga'] ?>"
-                            data-unit="<?= e($incoming ? $choice['satuan'] : sellingUnit($choice['satuan'])) ?>"
+                            data-base-unit="<?= e($choice['satuan']) ?>" data-unit="<?= e(sellingUnit($choice['satuan'])) ?>"
+                            data-units="<?= e(json_encode(receiptUnitOptions($choice), JSON_THROW_ON_ERROR)) ?>"
                             data-stock="<?= e(displayStock($choice['stok'], $choice['satuan'])) ?>"><?= e($choice['nama']) ?></option>
                 <?php endforeach; ?>
             </datalist>
             <div class="receipt-table">
                 <div class="receipt-row receipt-row-head" aria-hidden="true">
                     <span>No.</span><span><?= $incoming ? 'Nama Barang di Nota' : 'Nama Barang' ?></span>
-                    <?php if ($incoming): ?><span>Kode Barang</span><?php endif; ?>
+                    <?php if ($incoming): ?><span>Barang di Katalog</span><?php endif; ?>
                     <span>Jumlah</span><span>Satuan</span><span>Harga Satuan (Rp)</span><span>Subtotal (Rp)</span><span>Aksi</span>
                 </div>
                 <div id="scan-receipt-lines"><?php foreach ($rows as $index => $row) $renderLine($index, $row); ?></div>
@@ -313,6 +326,7 @@ $moneyPattern = '[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+';
                 <?php endif; ?>
                 <div><span><?= $incoming ? 'Total Hitungan Barang' : 'Total Tagihan' ?></span><strong id="receipt-total-calculated">—</strong></div>
                 <span id="receipt-balance" class="bdg" role="status" hidden></span>
+                <span id="receipt-review-count" class="bdg bdg-amber" role="status" hidden></span>
             </div>
             <button class="btn <?= $incoming ? 'btn-amber' : 'btn-green' ?>" type="submit">
                 <span class="material-symbols-outlined" aria-hidden="true"><?= $incoming ? 'save' : 'check_circle' ?></span>

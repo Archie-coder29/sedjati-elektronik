@@ -15,6 +15,26 @@ function sellingUnit(string $unit): string
     return $unit === 'cm' ? 'm' : $unit;
 }
 
+function receiptUnitOptions(array $product): array
+{
+    $base = $product['satuan'];
+    $options = [$base => $base === 'unit' ? 'unit / pcs' : $base];
+    if ($base === 'cm') {
+        $options['m'] = 'm';
+    }
+    $package = $product['satuan_kemasan'] ?? '';
+    $size = (int) ($product['isi_kemasan'] ?? 0);
+    if ($size > 0 && $package !== '' && $package !== $base) {
+        $options[$package] = "$package ($size $base)";
+    }
+    return $options;
+}
+
+function receiptCatalogUnit(string $unit, string $base): string
+{
+    return in_array($unit, ['pcs', 'unit'], true) && in_array($base, ['pcs', 'unit'], true) ? $base : $unit;
+}
+
 function displayStock($quantity, string $unit): string
 {
     if ($unit === 'cm') {

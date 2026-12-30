@@ -191,19 +191,22 @@ function saveInbound(mysqli $db): void
 function receiptLineValues(array $item, array $product): array
 {
     $baseUnit = $product['satuan'];
-    $unit = $item['unit'] === '' ? $baseUnit : $item['unit'];
+    $unit = $item['unit'] === '' ? $baseUnit : receiptCatalogUnit($item['unit'], $baseUnit);
+    $options = receiptUnitOptions($product);
+    if (!isset($options[$unit])) {
+        $allowed = implode(', ', $options);
+        throw new DomainException("Pilih satuan untuk {$product['nama']} ({$product['kode']}): $allowed.");
+    }
     $price = $item['price'];
     if ($unit === 'm' && $baseUnit === 'cm') {
         $qty = meterQuantityInCm($item['qty']);
         $calculated = transactionAmount($qty, $price, $unit);
         $originalQty = number_format($qty / 100, 2, '.', '');
-    } elseif ($unit === $baseUnit || ($unit === $product['satuan_kemasan'] && (int) $product['isi_kemasan'] > 0)) {
+    } else {
         $count = positiveQuantity($item['qty']);
         $qty = $unit === $baseUnit ? $count : $count * (int) $product['isi_kemasan'];
         $calculated = $count * $price;
         $originalQty = (string) $count;
-    } else {
-        throw new DomainException("Satuan $unit tidak berlaku untuk {$product['kode']}.");
     }
     if ($qty > 2147483647) {
         throw new DomainException("Jumlah {$product['kode']} melebihi batas penyimpanan.");

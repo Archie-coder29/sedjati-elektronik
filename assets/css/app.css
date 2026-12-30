@@ -404,11 +404,11 @@ body {
 .receipt-workspace {
     --receipt-accent: var(--amber-600);
     --receipt-soft: var(--amber-50);
-    --receipt-columns: 24px minmax(150px, 1fr) 124px 76px 112px 112px 82px;
+    --receipt-columns: 24px minmax(150px, 1fr) 124px 104px 112px 112px 82px;
     width: min(100%, 1140px);
     margin-inline: auto;
 }
-.receipt-incoming { --receipt-columns: 24px minmax(125px, 1fr) 86px 124px 76px 101px 104px 82px; }
+.receipt-incoming { --receipt-columns: 24px minmax(145px, 1fr) minmax(170px, 1.2fr) 112px 104px 91px 91px 78px; }
 .receipt-sale { --receipt-accent: var(--emerald-700); --receipt-soft: var(--emerald-50); }
 .receipt-workspace [hidden] { display: none; }
 .receipt-workspace .material-symbols-outlined { width: 1em; flex-shrink: 0; overflow: hidden; }
@@ -502,7 +502,9 @@ body {
 .receipt-subtotal::placeholder { opacity: 1; color: var(--slate-700); }
 .receipt-item-name small, .scan-source { color: var(--slate-600); font-size: 11px; overflow-wrap: anywhere; }
 .receipt-item-name small { display: block; margin-top: 4px; }
-.scan-source, .scan-new-product { margin: 0 10px 9px max(10px, 42px); }
+.scan-source, .scan-new-product, .receipt-line-notice { margin: 0 10px 9px 42px; }
+.receipt-line-notice { color: var(--slate-700); font-size: 12px; font-weight: 600; }
+.receipt-line-review { box-shadow: inset 3px 0 var(--amber-500); }
 .scan-new-product { font-size: 12px; color: var(--slate-600); }
 .scan-new-product[open] { padding: 10px; border: 1px solid var(--slate-200); border-radius: 8px; }
 .receipt-stepper { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; gap: 3px; }
@@ -534,14 +536,14 @@ body {
 .receipt-summary-totals div:last-of-type strong { color: var(--receipt-accent); }
 .receipt-summary > .btn:disabled { opacity: .55; cursor: wait; }
 
-@media (max-width: 1170px) {
+@media (max-width: 1280px) {
     .receipt-row-head { display: none; }
     .receipt-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .receipt-row-number { display: none; }
-    .receipt-item-name { grid-column: span 2; }
+    .receipt-item-name, .receipt-catalog-field { grid-column: span 2; }
     .receipt-row .receipt-cell-label { position: static; display: block; width: auto; height: auto; clip-path: none; white-space: normal; margin-bottom: 3px; font-size: 11px; font-weight: 700; color: var(--slate-600); }
     .receipt-row .receipt-remove { align-self: end; }
-    .scan-source, .scan-new-product { margin-left: 10px; }
+    .scan-source, .scan-new-product, .receipt-line-notice { margin-left: 10px; }
 }
 @media (max-width: 540px) {
     .receipt-row, .receipt-info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
